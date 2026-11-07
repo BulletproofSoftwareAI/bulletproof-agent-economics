@@ -76,8 +76,8 @@ and listed in [CHANGELOG.md](CHANGELOG.md). To update: pull the new release,
 `npm ci && npm run build && npm run migrate` (or rebuild the images and run the
 `migrations` target), then restart. Migrations are idempotent and tracked.
 
-Pairs with [bulletproof-event-router](https://github.com/bulletproofsoftware-ai/bulletproof-event-router)
-and [bulletproof-metrics-engine](https://github.com/bulletproofsoftware-ai/bulletproof-metrics-engine),
+Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
+and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),
 but runs standalone.
 
 ## Development

@@ -15,7 +15,7 @@ need not be set.
 ## Local (from source)
 
 ```bash
-git clone https://github.com/bulletproofsoftware-ai/bulletproof-agent-economics.git
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics.git
 cd bulletproof-agent-economics
 npm install
 
