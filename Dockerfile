@@ -1,0 +1,59 @@
+# =============================================================================
+# Multi-stage Dockerfile for Agent Economics
+# Stage 1: migrations — runs database migrations
+# Stage 2: api — runs the Express API server
+#
+# Dependencies are installed and the TypeScript is compiled in build stages.
+# The runtime stages copy only node_modules + dist and carry no package
+# manager: the npm CLI bundled with the node base image (and corepack/yarn)
+# is deleted, so its own dependency tree is not shipped. Nothing at runtime
+# needs it; both images start with `node dist/...`.
+# =============================================================================
+
+# --- Production dependencies (build-time only) ---
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS deps
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# --- Build ---
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY tsconfig.json ./
+COPY src/ src/
+COPY migrations/ migrations/
+RUN npx tsc
+
+# --- Runtime base: Node only, OS packages upgraded, no package managers ---
+FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf1e844699914 AS runtime
+RUN apk upgrade --no-cache \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/package.json ./package.json
+
+# --- Migrations ---
+FROM runtime AS migrations
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/migrations ./migrations
+# Drop root — the node:22-alpine base image ships a non-root `node` user.
+USER node
+CMD ["node", "dist/run-migrations.js"]
+
+# --- API ---
+FROM runtime AS api
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/migrations ./migrations
+# Production mode: the API refuses to start without a JWT secret, and
+# DATABASE_URL is required (no development fallbacks).
+ENV NODE_ENV=production
+# Audit-forwarder spool (used only when AUDIT_FORWARDER_ENABLED=true). Created
+# node-owned so a fresh named volume mounted here inherits writable ownership.
+RUN mkdir -p /var/lib/economics-audit/spool && chown -R node:node /var/lib/economics-audit
+# Drop root — the node:22-alpine base image ships a non-root `node` user.
+USER node
+EXPOSE 8097
+CMD ["node", "dist/api/server.js"]

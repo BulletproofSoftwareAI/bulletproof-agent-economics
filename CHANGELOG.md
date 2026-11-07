@@ -1,0 +1,282 @@
+# Changelog
+
+All notable changes to this project are documented here. Versions follow
+[semver](https://semver.org); `package.json` is the single version source and
+`GET /economics/health` reports it.
+
+## 1.1.4 — 2026-11-05
+
+Dependency round: dev/build-only advisories.
+
+### Security
+- **Dashboard build lock** (`src/dashboard/package-lock.json`, lockfile only, via
+  `npm audit fix --package-lock-only --before=2026-10-22`, no `--force`): `vite` 6.4.3 →
+  6.4.5 (high: launch-editor GHSA-698v-4r3x-3vcv, GHSA-r825-w8mm-5pxw,
+  GHSA-587h-7wmj-h5pm; Vite GHSA-9jrq-w75r-8gcw, GHSA-rq7h-c2jc-7f22), `nanoid` 3.3.16 →
+  3.3.20 (high, GHSA-2v37-7h3g-55p8), `source-map-js` 1.2.1 → 1.2.2 (high,
+  GHSA-68fv-2mgg-jv7q), `browserslist` 4.28.4 → 4.29.4 (high, GHSA-c83g-rgw3-j3cx,
+  GHSA-73wf-gq98-2v4g), `baseline-browser-mapping` 2.10.40 → 2.11.30 (moderate,
+  GHSA-w5vr-8v7q-w6rv), with `caniuse-lite`, `electron-to-chromium`, `node-releases` and
+  `update-browserslist-db` moved alongside. All are dashboard devDependencies (the image
+  serves the built static files). Every version taken was published at least 14 days
+  earlier. Dashboard `npm audit`: 5 (1 moderate, 4 high) → 0; `npx tsc --noEmit` and
+  `vite build` pass.
+
+### Accepted risk
+- **vitest 3.2.7 at the root stays** (tinypool critical GHSA-5gmw-xhrv-c9v3 /
+  GHSA-85c8-ppgw-ccpr; @vitest/mocker moderate GHSA-82fw-gwwq-j7x9 /
+  GHSA-qxg6-89mg-rqv8; dev-only, `npm audit --omit=dev` is 0). Every fix is a vitest
+  major. vitest 4.1.12 breaks the CI test command (`--poolOptions` was removed) and 13
+  tests under its equivalent flags, and every vitest 4 or 5 release needs the same port.
+  The acceptance expires on 2026-11-16. Reason and scope in [SECURITY.md](SECURITY.md#accepted-dev-only-risk-2026-11-05).
+
+## 1.1.3 — 2026-11-04
+
+Fix round 3 after an independent re-verify of 1.1.2.
+
+### Fixed
+- **Every cost above 2,147,483,647 cents is a 400.** 1.1.2 promised that, but
+  `computeCostMicroCents` runs before the cost_cents check and threw a plain
+  `Error` once the micro-cent total passed 2^53-1, which `POST /economics/events`
+  answered with 500. With built-in prices that was `veo` from 225,179,982 units,
+  a count the route accepts. It now throws `CostOutOfRangeError` (a
+  `RangeError`), so the route answers 400 with the reason; as before, no row is
+  written and no Redis spend is counted. `CostOutOfRangeError` is now defined in
+  `src/metering/cost-calculator.ts` and still exported from `metering-engine.ts`.
+
+### Corrected
+- The 1.1.2 entry below ("an event whose computed cost exceeds 2,147,483,647
+  cents is a 400") was true only up to 2^53-1 micro-cents; from 1.1.3 it holds
+  for any cost.
+
+### Tests
+- `src/api/routes/__tests__/cost-out-of-range.test.ts`, through the real
+  engine and route: exactly 2,147,483,647 cents is stored, exactly
+  2,147,483,648 cents is a 400; veo at 53,687,091 / 53,687,092 / 225,179,981 /
+  225,179,982 / 300,000,000 / 2,147,483,647 units; every count at its maximum;
+  and a `Number.MAX_SAFE_INTEGER` count.
+
+## 1.1.2 — 2026-11-04
+
+Fix round 2 after an independent re-verify of 1.1.1.
+
+### Fixed
+- **A refused event no longer counts toward budget spend.** `recordCostEvent`
+  ran the `cost_events` INSERT and the Redis update in parallel, so when
+  Postgres refused the row (for example a count beyond the `INTEGER` columns)
+  the project's monthly spend, the agent/session spend and the anomaly baseline
+  still counted it. The INSERT now runs first; the anomaly check, Redis update,
+  audit emit and `cost_event` broadcast run only after it succeeded.
+- **Counts are bounded by the `INTEGER` columns.** `POST /economics/events`
+  accepted any safe integer for `input_tokens`, `output_tokens`,
+  `cache_read_tokens` and `latency_ms`; 2147483648 reached metering and failed
+  the INSERT with 500. Values above 2,147,483,647 are now a 400 before
+  metering, and an event whose computed cost exceeds 2,147,483,647 cents is a
+  400 (`CostOutOfRangeError`) before anything is written.
+
+### Tests
+- The production WebSocket path is covered: `startServer()` passes the project
+  and agent id to `WebSocketManager.broadcast`, and `anomaly_alert` carries the
+  agent id (two lines no test caught before).
+
+### Documentation
+- `package.json` and the CycloneDX SBOM describe budget *monitoring*, not
+  enforcement. docs/SBOM.md no longer lists Qdrant and Ollama as optional
+  integrations (only unused cache code reads their URLs). ADMINISTRATOR and
+  HOW-TO-USE state the count and cost bounds and the INSERT-first order.
+
+## 1.1.1 — 2026-11-04
+
+Fixes from a release claim audit, plus documentation corrected to what the
+service does.
+
+### Fixed
+- **Event Router emission authenticates.** bulletproof-event-router 1.1+
+  refuses `POST /events` without its shared token, and the emitter sent none,
+  so every `cost.recorded` event was refused and the refusal swallowed. Set
+  `EVENT_ROUTER_TOKEN`; it is sent as `Authorization: Bearer`. Without a token
+  nothing is sent (one warning at the first cost event). An empty
+  `EVENT_ROUTER_URL` now switches emission off. Refused or failed emissions are
+  logged (at most once a minute) instead of silently dropped.
+- **Chargeback CSV export quotes every cell** and prefixes cells starting with
+  `=`, `+`, `-`, `@`, tab or CR with `'`. Commas, quotes or newlines in
+  `agent_id` / `project_id` / `model` used to shift columns, and a leading `=`
+  was a spreadsheet formula.
+- **Project budget spend resets each month.** The Redis spend counter was one
+  lifetime key with no TTL, so a capped project stayed over budget forever.
+  Spend is now kept per calendar month (UTC) with a TTL. On upgrade the current
+  month's counter starts empty.
+- **`POST /economics/events` refuses malformed numbers with 400.** Token counts
+  and `latency_ms` must be non-negative integers. A NaN latency used to update
+  Redis spend and the anomaly baseline, then fail the INSERT with 500.
+  `PUT /projects/:id/budget` refuses a fractional `cap_cents` with 400 (was 500).
+- **Route rate limiters no longer share one counter**: budget `PUT`s used up the
+  routing-override limit.
+- **`GET /economics/anomalies` uses `ANOMALY_MULTIPLIER_THRESHOLD` and
+  `ANOMALY_BASELINE_WINDOW_DAYS`** (it hard-coded 10× and 7 days), compares
+  with `>=`, and never flags an agent with no baseline or a zero average, like
+  the live detector.
+- **`events_per_minute` on `/economics/live` counts the current minute.** It
+  read a counter that only ever grew.
+- **WebSocket**: `cost_event` is now broadcast for each recorded event (the
+  dashboard Alert Feed waited for it and nothing sent it), `routing_decision`
+  for each `/economics/route` call, and broadcasts carry the project / agent id
+  so `subscribe` filters apply.
+- Library code the service does not run: the webhook alert channel refuses to
+  send with an empty `ALERT_WEBHOOK_SECRET` (an empty-key HMAC is forgeable),
+  and the email channel HTML-escapes alert text.
+- `route.test.ts` no longer connects to a Postgres on the default URL.
+- Dashboard `tsc` passes (`vite/client` types).
+
+### Documentation
+- Budget "enforcement" is documented as what it is: advisory monitoring of a
+  monthly project cap. Alert delivery, per-project thresholds, budget periods
+  and inheritance, per-agent caps, auto-downgrade, routing overrides that take
+  effect, ROI and the token-optimizer caches are listed under
+  [Not implemented](docs/ADMINISTRATOR.md#not-implemented).
+- `QDRANT_URL`, `OLLAMA_URL`, `ALERT_*` and `ROI_*` are documented as read only
+  by unused library code; the dead `sqliteBusyTimeoutMs` setting is removed.
+- Corrected: the ingest example's cost (5 cents, not 81), the tier rule, the
+  trends projection, the 429 bodies of the two admin limiters, the dashboard
+  `docker run` (it needs a shared network and an API container named
+  `economics-api`, and a long-lived viewer token), the test prerequisites, and
+  the pricing-date claim. `media/system-overview.md` is corrected and says the
+  deck and video still carry the old claims.
+- Removed internal references from comments and the "Confidential" footer from
+  the scan report PDF. Dependabot also watches the dashboard, Docker base
+  images and GitHub Actions.
+
+## 1.1.0 — 2026-10-29
+
+### Added
+- **Governance audit forwarder over HTTP** (REQ-OBS-005). Audit events go to a
+  separate audit-ingest receiver with HMAC request signing, at-least-once
+  delivery, an on-disk JSONL spool with replay and backoff, and a `rejected/`
+  area for permanently refused events. Every production emitter (metering,
+  budget, anomaly, token optimizer, model router) shares one bridge.
+  **Off by default** — set `AUDIT_FORWARDER_ENABLED=true`. See
+  [docs/audit-forwarder.md](docs/audit-forwarder.md).
+- `GET /economics/health` now includes an `audit_forwarder` status block and
+  reports the real package version.
+- **Data-driven pricing table.** `ECONOMICS_PRICING_FILE` (JSON) can change
+  any built-in price and add tiers for models this project does not ship.
+  `PRICING_<TIER>_*` env overrides now work for any tier. The table is
+  validated at startup. See [docs/PRICING.md](docs/PRICING.md) and
+  [pricing.example.json](pricing.example.json).
+- `POST /economics/events` and `POST /economics/routing/override` accept any
+  tier in the loaded pricing table, and still return 400 for a tier the table
+  does not know (now covered by route tests).
+- **Cost-event ingest has its own rate limit.** `POST /economics/events` is no
+  longer counted in the per-IP `/economics` limit (`RATE_LIMIT_PER_MINUTE`,
+  120/min), which all local agents share and which could drop cost events
+  with 429 under normal load. Ingest is limited per verified token subject
+  instead: `RATE_LIMIT_INGEST_PER_MINUTE`, default 1200/min, checked after
+  authentication. Refused ingest requests (401/403) are limited per client
+  IP (`RATE_LIMIT_PER_MINUTE`, 120/min, counting only refusals), so a flood of
+  missing, bad or viewer tokens gets 429. The token is checked first, so a
+  request with a valid admin token is never counted by, or blocked by, that
+  per-IP limit: one agent with a stale token cannot block the others on the
+  same address. Refused requests are answered without reading or parsing the
+  body, and the ingest body limit is 64 KB (other routes keep 1 MB). Every
+  other route keeps the per-IP limit.
+- Migration `010_open_routed_tier.sql`: `cost_events.routed_tier` is checked
+  by name format instead of a fixed 13-tier allowlist.
+
+### Changed (security)
+- **Auth fails closed without a JWT secret.** Previously, with
+  `ECONOMICS_JWT_SECRET` unset and `NODE_ENV` not `production` (including an
+  unset `NODE_ENV`), HTTP requests ran as a dev admin and every WebSocket
+  client got an admin identity. Now both refuse. A development-only bypass,
+  `ECONOMICS_AUTH_DEV_BYPASS=true`, is ignored in production, and grants a
+  read-only **viewer** over HTTP and the WebSocket, never admin: admin-only
+  routes (budget changes, routing overrides, anomaly resolution, event
+  ingest) return 403 under it.
+- With `NODE_ENV=production` the API refuses to start without a JWT secret,
+  and `DATABASE_URL` is required (no fallback).
+- The API Docker image sets `NODE_ENV=production`.
+- API, migrations and dashboard-build images move from `node:20-alpine`
+  (end of life) to `node:22-alpine` (Node 22 LTS), still digest-pinned. This
+  matches `package.json` `engines.node >= 22`; the image build no longer
+  prints `EBADENGINE`.
+- The api and migrations runtime images no longer contain a package
+  manager: npm, npx, corepack and yarn from the node base image are removed
+  (npm's own dependencies carried 11 HIGH findings), and OS packages are
+  upgraded at build. The dashboard image moves to a current
+  `nginx-unprivileged` digest and runs `apk upgrade`. All three images now
+  scan with 0 critical / 0 high ([docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md)).
+  If you exec into a container to run `npm`, use a build stage instead.
+- The development `DATABASE_URL` fallback no longer embeds a username and
+  password (`postgresql://localhost:5432/agent_economics`; libpq `PGUSER` /
+  `PGPASSWORD` apply).
+- Runtime dependencies upgraded to clear every `npm audit --omit=dev`
+  finding (was 1 critical, 3 high, 2 moderate; now 0): `express`
+  transitives `proxy-addr` 2.0.8, `body-parser` 1.20.9, `qs` 6.17.0; `ip-address`
+  10.7.5 (via `express-rate-limit`), `nodemailer` 9 → 10.2.1 (ships its own
+  types; `@types/nodemailer` removed), `zod` 3 → 4.6.7. Pricing-file
+  validation messages now use zod 4 wording.
+- **Every spelling of the ingest path gets the ingest limits.** One predicate
+  now decides both "skip the per-IP limit" and "go through the token gate",
+  and the events router is reachable only behind that gate. Before, a
+  request to `POST /economics//events` (double slash) skipped the per-IP
+  limit and the token gate, and was refused 403 with no rate limit at all.
+  `/economics/events/`, `/Economics/events` and `//events` now behave exactly
+  like the canonical path (a valid admin token is accepted and not counted
+  per IP). Spellings Express does not route to ingest (`///events`, encoded
+  `%2F` or `%65`) get the per-IP limit, or 404 before any work.
+- **The per-IP limit runs before any body parsing, on every path.** The 1 MB
+  JSON parser used to run ahead of any limit on paths outside `/economics`
+  (`POST /nope`, `//economics/events`, `/economics%2Fevents`), so each
+  unauthenticated request cost a full 1 MB parse with no limit. The per-IP
+  limiter (`RATE_LIMIT_PER_MINUTE`) now counts every request except
+  cost-event ingest, and the 1 MB parser is mounted on `/economics` only,
+  behind it: unknown paths outside `/economics` are never parsed and get 404,
+  then 429 once the address is over budget. They share the address's
+  `/economics` bucket. Ingest limits are unchanged.
+- `docker build` contexts now exclude `.git`, `node_modules`, `dist`, every
+  `.env*` file, coverage and test output, local databases and logs, and
+  scratch/worktree directories (new `.dockerignore` at the root and in
+  `src/dashboard`). The dashboard build stage copies its whole context, so a
+  local `.env` could previously reach that stage.
+- Kept from 1.0.x: `GET /projects/:id/budget` lists columns explicitly so
+  `webhook_secret` / `slack_webhook_url` are never returned; strict CSP and
+  `/economics` rate limiting (`RATE_LIMIT_PER_MINUTE`, default 120).
+
+### Removed
+- The SQLite governance audit bus (`AUDIT_DB_PATH`) and the `better-sqlite3`
+  dependency. The images no longer install a C++ toolchain.
+
+### Upgrading from 1.0.x
+1. Run migrations (`npm run migrate`, or the `migrations` image) — adds 010.
+2. If you ran without `ECONOMICS_JWT_SECRET` in development, set it, or set
+   `ECONOMICS_AUTH_DEV_BYPASS=true` for local development only.
+3. If you relied on the default `DATABASE_URL` credentials, set
+   `DATABASE_URL` (or `PGUSER`/`PGPASSWORD`) explicitly.
+4. `AUDIT_DB_PATH` is ignored. To keep sending audit events, run an
+   audit-ingest receiver and set `AUDIT_FORWARDER_ENABLED=true`,
+   `GOVERNANCE_AUDIT_INGEST_URL`, `GOVERNANCE_AUDIT_INGEST_HMAC_SECRET`.
+   Mount a volume at `/var/lib/economics-audit` for the spool. An existing
+   volume created by an image that ran as root must be made writable by the
+   `node` user (UID 1000).
+5. Existing `PRICING_<TIER>_*` variables keep working.
+6. If you raised `RATE_LIMIT_PER_MINUTE` only so that event ingest would not
+   hit 429, you can lower it again; tune ingest with
+   `RATE_LIMIT_INGEST_PER_MINUTE` instead. `RATE_LIMIT_PER_MINUTE` also caps
+   refused ingest requests (401/403) per address.
+7. `POST /economics/events` now answers 413 for bodies over 64 KB. Cost events
+   are a few hundred bytes; a client that batches or pads events must stay
+   under that.
+
+### Docs
+- `POST /economics/route` was documented as needing no token; it has always
+  required one. Docs now say it takes any role, viewer included, by design
+  (an advisory lookup; forcing a tier stays admin-only on
+  `/routing/override`), and a test pins that role contract.
+- `docs/SBOM.md` and `docs/agent-economics.cyclonedx.json` regenerated for
+  1.1.0 with `npm sbom` (CycloneDX 1.5, 84 runtime components, all permissive
+  licenses). The previous file was a 1.0.x Trivy export that still listed
+  `better-sqlite3`.
+
+## 1.0.0 — 2026-07
+
+Initial public release: metering, budget enforcement, model routing,
+chargeback/ROI, anomaly detection, dashboard.

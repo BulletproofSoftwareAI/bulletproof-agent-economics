@@ -1,0 +1,28 @@
+{
+  "name": "agent-economics-dashboard",
+  "private": true,
+  "version": "1.1.4",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 8098",
+    "build": "vite build",
+    "preview": "vite preview --port 8098"
+  },
+  "dependencies": {
+    "d3": "^7.9.0",
+    "react": "^18.3.0",
+    "react-dom": "^18.3.0"
+  },
+  "devDependencies": {
+    "@types/d3": "^7.4.0",
+    "@types/react": "^18.3.0",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.4.3"
+  },
+  "overrides": {
+    "esbuild": "^0.25.0",
+    "postcss": "^8.5.18"
+  }
+}

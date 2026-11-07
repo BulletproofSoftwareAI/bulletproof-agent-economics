@@ -1,0 +1,43 @@
+# Build context for the dashboard image (src/dashboard/Dockerfile). Its build
+# stage runs `COPY . .`, so everything below is kept out of the context: it
+# would otherwise land in the build stage (and overwrite the npm ci install).
+
+# VCS
+.git
+.gitignore
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+**/dist
+
+# Environment files and local secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Test and coverage artifacts
+**/coverage
+**/.vitest
+**/.nyc_output
+**/junit*.xml
+**/test-results
+**/playwright-report
+
+# Local databases, logs and runtime state
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+
+# Scratch, worktree and tool directories
+**/SCRATCH
+**/scratch
+**/scratchpad
+**/.worktrees
+**/.conductor
+**/.claude
+**/*.tgz
+**/.DS_Store

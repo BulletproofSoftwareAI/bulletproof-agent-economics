@@ -1,0 +1,129 @@
+// =============================================================================
+// Redis counters, 2026-11 release round.
+//   - Project budget spend is kept per calendar month (UTC), matching the
+//     monthly cost_ledger the dashboard shows. It used to be one INCRBY key with
+//     no TTL and no reset, so a capped project stayed "over budget" forever.
+//   - /economics/live `events_per_minute` counts the current minute. It used to
+//     read a counter that only ever grew (events since Redis was last flushed).
+// Uses an in-memory Redis stand-in and fixed system times (no sleeps).
+// =============================================================================
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import jwt from 'jsonwebtoken';
+
+const store = new Map<string, string>();
+const ttl = new Map<string, number>();
+
+function makePipeline() {
+  const ops: Array<() => void> = [];
+  const p = {
+    incrby(key: string, n: number) { ops.push(() => store.set(key, String(parseInt(store.get(key) ?? '0', 10) + n))); return p; },
+    expire(key: string, seconds: number) { ops.push(() => ttl.set(key, seconds)); return p; },
+    zadd() { return p; },
+    publish() { return p; },
+    async exec() { for (const op of ops) op(); return []; },
+  };
+  return p;
+}
+
+const fakeRedis = {
+  pipeline: () => makePipeline(),
+  async get(key: string) { return store.get(key) ?? null; },
+  async mget(...keys: string[]) { return keys.map((k) => store.get(k) ?? null); },
+  async set(key: string, v: string) { store.set(key, v); return 'OK'; },
+  async zrangebyscore() { return []; },
+  async zremrangebyscore() { return 0; },
+};
+
+vi.mock('../../redis.js', () => ({ getRedis: () => fakeRedis }));
+vi.mock('../../database.js', () => ({
+  transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [] })) })),
+  query: vi.fn(async () => ({ rows: [] })),
+}));
+vi.mock('../event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
+
+const { MeteringEngine } = await import('../metering-engine.js');
+const { getProjectBudget, setProjectBudgetCap } = await import('../../budget/budget-state.js');
+const { default: liveRouter } = await import('../../api/routes/live.js');
+const { config } = await import('../../config.js');
+
+function event(project: string) {
+  return {
+    event_type: 'llm_call' as const,
+    agent_id: 'agent-1',
+    session_id: 'session-1',
+    project_id: project,
+    model: 'claude-sonnet',
+    input_tokens: 1_000_000,
+    output_tokens: 0,
+    latency_ms: 1,
+    routed_tier: 'sonnet' as const,
+  };
+}
+
+beforeEach(() => {
+  store.clear();
+  ttl.clear();
+  vi.useFakeTimers({ toFake: ['Date'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('project budget spend is per calendar month', () => {
+  it('counts this month only, so a new month starts at 0', async () => {
+    const engine = new MeteringEngine();
+    await setProjectBudgetCap('p1', 1000);
+
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
+    await engine.recordCostEvent(event('p1'));
+    const october = await getProjectBudget('p1');
+    expect(october.spent_cents).toBeGreaterThan(0);
+    expect(october.cap_cents).toBe(1000);
+
+    vi.setSystemTime(new Date('2026-11-01T00:00:01Z'));
+    const november = await getProjectBudget('p1');
+    expect(november.spent_cents).toBe(0);
+    expect(november.cap_cents).toBe(1000);
+  });
+
+  it('gives the monthly spend key a TTL so old months expire', async () => {
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
+    await new MeteringEngine().recordCostEvent(event('p2'));
+    const spendKeys = [...store.keys()].filter((k) => k.startsWith('budget:project:p2:') && k.endsWith(':spent_cents'));
+    expect(spendKeys.length).toBe(1);
+    expect(ttl.get(spendKeys[0])).toBeGreaterThan(31 * 86400);
+  });
+});
+
+describe('/economics/live events_per_minute', () => {
+  function app() {
+    const a = express();
+    a.use('/economics', liveRouter);
+    return a;
+  }
+  function viewer(): string {
+    return jwt.sign({ sub: 'v', role: 'viewer' }, config.jwtSecret, {
+      algorithm: 'HS256', issuer: config.jwtIssuer, expiresIn: 60,
+    });
+  }
+
+  it('reports events recorded in the current minute, not a lifetime total', async () => {
+    const engine = new MeteringEngine();
+    vi.setSystemTime(new Date('2026-11-04T10:00:10Z'));
+    await engine.recordCostEvent(event('p3'));
+    await engine.recordCostEvent(event('p3'));
+    vi.setSystemTime(new Date('2026-11-04T10:00:50Z'));
+    let res = await request(app()).get('/economics/live').set('Authorization', `Bearer ${viewer()}`);
+    expect(res.status).toBe(200);
+    expect(res.body.events_per_minute).toBe(2);
+
+    vi.setSystemTime(new Date('2026-11-04T10:05:00Z'));
+    await engine.recordCostEvent(event('p3'));
+    res = await request(app()).get('/economics/live').set('Authorization', `Bearer ${viewer()}`);
+    expect(res.body.events_per_minute).toBe(1);
+  });
+});

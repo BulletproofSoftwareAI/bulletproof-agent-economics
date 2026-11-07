@@ -1,0 +1,116 @@
+# bulletproof-agent-economics
+
+**Cost metering, budget monitoring, model routing, and chargeback for multi-agent systems.**
+
+![bulletproof-agent-economics — overview](docs/media/infographic.png)
+
+*Generated overview from an earlier description. The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
+
+`bulletproof-agent-economics` tracks what your agents cost, reports spend against
+monthly project budgets, recommends the most cost-effective model tier for a task,
+and produces chargeback reports.
+It's a TypeScript service backed by Postgres + Redis, with a dashboard.
+
+## What it does
+
+- **Metering** — records per-request cost events (tokens × model pricing) into a
+  cost ledger.
+- **Budget monitoring** — a monthly spend cap per project. After each cost event
+  the service compares the month's spend with the cap and reports threshold
+  crossings as WebSocket `budget_update` messages (and audit events). It is
+  advisory: no call is blocked, throttled or downgraded.
+- **Model routing** — recommends a model tier for a task by capability + cost
+  (`POST /economics/route`, advisory).
+- **Chargeback** — chargeback reports (JSON or CSV) per project, agent,
+  department or organization.
+- **Anomaly detection** — flags a cost event that is a multiple of the agent's
+  rolling baseline (WebSocket `anomaly_alert` and `GET /economics/anomalies`).
+- **Dashboard** — a Vite/React UI over the metrics.
+
+**Not implemented in the service** (some exist only as exported library code
+that the API never runs): sending alerts by Slack, email or webhook; per-agent or
+per-session caps; budget inheritance (EQUAL / WEIGHTED / POOL); daily, weekly or
+session budget periods; per-project threshold overrides; automatic tier
+downgrade; routing overrides that change later recommendations; ROI
+calculation; the token-optimizer cache layers. See
+[docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#not-implemented) for the list.
+
+## Run it
+
+```bash
+npm install
+cp .env.example .env          # then edit: DATABASE_URL, REDIS_URL, ECONOMICS_JWT_SECRET
+npm run build                 # compile TypeScript
+node --env-file=.env dist/run-migrations.js   # apply SQL migrations
+node --env-file=.env dist/api/server.js       # API on ECONOMICS_PORT (default 8097)
+```
+
+The app reads only its process environment; it never opens `.env` itself.
+`node --env-file=.env` (built into Node 22) loads the file into the environment.
+`npm run migrate` and `npm start` do the same work but need the variables
+already exported in your shell. With Docker, pass `--env-file .env` to
+`docker run` (see [docs/INSTALL.md](docs/INSTALL.md)).
+
+Or via Docker (`Dockerfile` included). Postgres and Redis are required — see
+`.env.example` for connection strings and `migrations/` for the schema.
+
+## Configuration
+
+Everything is env-driven — see [`.env.example`](.env.example):
+
+| Var | Purpose |
+|-----|---------|
+| `DATABASE_URL` | Postgres connection |
+| `REDIS_URL` | Redis connection |
+| `ECONOMICS_PORT` | API port (default 8097) |
+| `DASHBOARD_PORT` | Dashboard dev-server port, used only to build the CORS origin (the Docker dashboard image listens on 8080) |
+| `ECONOMICS_JWT_SECRET` | JWT signing secret. Without it the API fails closed (and refuses to start with `NODE_ENV=production`) |
+| `ECONOMICS_AUTH_DEV_BYPASS` | Development only: run without a secret (ignored in production) |
+| `ECONOMICS_PRICING_FILE` | Optional JSON pricing table — change prices, add your own model tiers ([docs/PRICING.md](docs/PRICING.md)) |
+| `AUDIT_FORWARDER_ENABLED` | Optional, default `false`: forward audit events to an audit-ingest receiver ([docs/audit-forwarder.md](docs/audit-forwarder.md)) |
+| `EVENT_ROUTER_URL` / `EVENT_ROUTER_TOKEN` | Optional: send a `cost.recorded` event to an event router after each cost event. Sent only when `EVENT_ROUTER_TOKEN` is set (bulletproof-event-router 1.1+ refuses requests without it). Set `EVENT_ROUTER_URL` to an empty value to switch emission off |
+| `RATE_LIMIT_PER_MINUTE` / `RATE_LIMIT_INGEST_PER_MINUTE` | Per-IP and per-token-subject request limits ([docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md)) |
+
+Releases are versioned (semver, `package.json` is the single version source)
+and listed in [CHANGELOG.md](CHANGELOG.md). To update: pull the new release,
+`npm ci && npm run build && npm run migrate` (or rebuild the images and run the
+`migrations` target), then restart. Migrations are idempotent and tracked.
+
+Pairs with [bulletproof-event-router](https://github.com/bulletproofsoftware-ai/bulletproof-event-router)
+and [bulletproof-metrics-engine](https://github.com/bulletproofsoftware-ai/bulletproof-metrics-engine),
+but runs standalone.
+
+## Development
+
+```bash
+npm install
+npx tsc --noEmit     # typecheck
+npx vitest run       # tests
+```
+
+## Documentation
+
+- [docs/OVERVIEW.md](docs/OVERVIEW.md) — what it is and how it fits together.
+- [docs/INSTALL.md](docs/INSTALL.md) — local + Docker setup.
+- [docs/HOW-TO-USE.md](docs/HOW-TO-USE.md) — the REST/WebSocket API and dashboard.
+- [docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md) — configuration, auth, budgets, ops.
+- [docs/PRICING.md](docs/PRICING.md) — the pricing table and how to update it.
+- [docs/audit-forwarder.md](docs/audit-forwarder.md) — optional governance audit forwarder.
+- [docs/SBOM.md](docs/SBOM.md) — software bill of materials.
+- [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 1.1.0
+  (Trivy, 2026-10-29): api, migrations and dashboard images, 0 critical / 0 high, nothing accepted.
+- [docs/scan/scan-report.md](docs/scan/scan-report.md) — source-code scan report (Code Hardener,
+  2026-07-24, 1.0.x tree; not re-run for 1.1.0).
+
+## Media
+
+Generated overview media (NotebookLM) lives in [`media/`](media/): a slide deck,
+an explainer video, and a briefing document. The overview infographic is in
+[`docs/media/`](docs/media/). The deck, the video and the infographic predate the
+1.1.1 documentation corrections and still show alert delivery, budget
+enforcement and ROI, which the service does not implement; the briefing
+document and `docs/` are current.
+
+## License
+
+Apache-2.0 © 2026 bulletproofsoftware-ai. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

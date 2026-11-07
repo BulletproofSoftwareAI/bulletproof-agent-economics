@@ -1,0 +1,47 @@
+# Build context for the api and migrations images (Dockerfile). The Dockerfile
+# copies only package*.json, tsconfig.json, src/ and migrations/; everything
+# below is kept out of the context so it can never reach an image layer.
+
+# VCS and CI
+.git
+.gitignore
+.github
+
+# Dependencies and build output (rebuilt inside the image)
+**/node_modules
+**/dist
+
+# Environment files and local secrets
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+
+# Test and coverage artifacts
+**/coverage
+**/.vitest
+**/.nyc_output
+**/junit*.xml
+**/test-results
+**/playwright-report
+
+# Local databases, logs and runtime state
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+**/*.log
+fallback-events
+state
+logs
+
+# Scratch, worktree and tool directories
+**/SCRATCH
+**/scratch
+**/scratchpad
+**/.worktrees
+**/.conductor
+**/.claude
+**/*.tgz
+**/.DS_Store

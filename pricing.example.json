@@ -1,0 +1,21 @@
+{
+  "$comment": "Example ECONOMICS_PRICING_FILE. Integer cents per 1M units (tokens unless the tier documents another unit). Entries for built-in tiers override only the fields given; new tiers need input_cents_per_million. See docs/PRICING.md.",
+  "tiers": {
+    "sonnet": {
+      "input_cents_per_million": 200,
+      "output_cents_per_million": 1000,
+      "cache_read_cents_per_million": 20
+    },
+    "example-provider-large": {
+      "model_id": "example-provider/large-model",
+      "input_cents_per_million": 150,
+      "output_cents_per_million": 600,
+      "cache_read_cents_per_million": 15
+    },
+    "self-hosted-llm": {
+      "model_id": "self-hosted-llm",
+      "input_cents_per_million": 0,
+      "output_cents_per_million": 0
+    }
+  }
+}
