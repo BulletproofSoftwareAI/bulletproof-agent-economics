@@ -87,6 +87,12 @@ export const config = {
 
   // Dashboard
   dashboardPort: envInt('DASHBOARD_PORT', 8098),
+  // Browser origins allowed to call the API: the REST CORS allowlist and the
+  // WebSocket upgrade Origin check both read this one list.
+  allowedOrigins: [
+    `http://localhost:${envInt('DASHBOARD_PORT', 8098)}`,
+    'http://localhost:3000',
+  ] as string[],
 
   // Budget thresholds (percentage)
   budgetThresholdMonitorPct: envInt('BUDGET_THRESHOLD_MONITOR_PCT', 60),
