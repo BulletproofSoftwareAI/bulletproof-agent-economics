@@ -15,7 +15,7 @@ need not be set.
 ## Local (from source)
 
 ```bash
-git clone https://github.com/bulletproofsoftware-ai/bulletproof-agent-economics.git
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics.git
 cd bulletproof-agent-economics
 npm install
 
@@ -105,9 +105,29 @@ docker run -d --name economics-api --network economics --env-file .env agent-eco
 
 cd src/dashboard
 docker build -t agent-economics-dashboard .
-docker run --rm --network economics -e ECONOMICS_DASHBOARD_TOKEN=<jwt> -p 8080:8080 agent-economics-dashboard
+docker run --rm --network economics -e ECONOMICS_DASHBOARD_TOKEN=<jwt> -p 127.0.0.1:8080:8080 agent-economics-dashboard
 # open http://localhost:8080
 ```
+
+Publish the dashboard on loopback (`127.0.0.1:8080:8080`), as above. nginx adds
+the token to every request it proxies, so whoever can reach the port needs no
+credential of their own. Three limits are built into the image:
+
+- The `/economics` proxy passes only `GET`/`HEAD` (which includes the WebSocket
+  upgrade). Any other method gets 403, so the injected token never authorises a
+  write, even if it is an admin token.
+- A request that carries an `Origin` header must come from the dashboard's own
+  host; anything else gets 403. This stops another web page from opening
+  `/economics/stream` through the proxy.
+- nginx answers only to the host names in `ECONOMICS_DASHBOARD_SERVER_NAME`
+  (default `localhost 127.0.0.1 [::1]`) and drops requests for any other `Host`.
+  To serve the dashboard under another name, pass for example
+  `-e ECONOMICS_DASHBOARD_SERVER_NAME="dash.internal"`.
+
+Browsers that connect to the API's WebSocket directly (not through this proxy)
+must send an `Origin` on the API's CORS allowlist
+(`http://localhost:$DASHBOARD_PORT`, `http://localhost:3000`); other origins get
+403. Clients that send no `Origin` header, such as scripts, are unaffected.
 
 The token must outlive the container. `generateToken` mints 1-hour tokens and
 `ECONOMICS_JWT_MAX_AGE` defaults to `1h`, so the dashboard gets 401 after an

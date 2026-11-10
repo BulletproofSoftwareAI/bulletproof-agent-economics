@@ -90,10 +90,7 @@ export function createApp() {
 
   // CORS
   app.use(cors({
-    origin: [
-      `http://localhost:${config.dashboardPort}`,
-      'http://localhost:3000',
-    ],
+    origin: config.allowedOrigins,
     credentials: true,
   }));
 

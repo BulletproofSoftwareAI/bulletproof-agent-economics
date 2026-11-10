@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Versions follow
 
 ## 1.1.4 — 2026-11-05
 
+Known issue found after release:
+
+- **OpenSSF Scorecard does not run.** Pulling `gcr.io/openssf/scorecard-action:v2.4.0` fails with a registry billing error on the OpenSSF side ("This API method requires billing to be enabled"), so the Scorecard workflow ends red. Nothing in this repository is involved.
+
 Dependency round: dev/build-only advisories.
 
 ### Security

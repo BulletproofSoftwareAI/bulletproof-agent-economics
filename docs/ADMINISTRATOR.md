@@ -12,7 +12,7 @@ Everything is env-driven. Full reference: [`.env.example`](../.env.example) and
 | `DATABASE_URL` | `postgresql://localhost:5432/agent_economics` (no credentials; supply `PGUSER`/`PGPASSWORD` or a full URL) | Authoritative cost ledger. **Required when `NODE_ENV=production`** (no fallback). |
 | `REDIS_URL` | `redis://localhost:6379` | Live counters + pub/sub. |
 | `ECONOMICS_PORT` | `8097` | API + WebSocket port. |
-| `DASHBOARD_PORT` | `8098` | Dashboard dev-server port; used only to build the CORS origin. The Docker dashboard image listens on 8080. |
+| `DASHBOARD_PORT` | `8098` | Dashboard dev-server port; used only to build the allowed browser origin for CORS and the WebSocket upgrade. The Docker dashboard image listens on 8080. |
 | `ECONOMICS_PRICING_FILE` | *(empty)* | Optional JSON pricing table. See [PRICING.md](PRICING.md). |
 | `RATE_LIMIT_PER_MINUTE` | `120` | Per-client-IP request limit on every request except `POST /economics/events`: all `/economics/*` routes and unknown paths share one bucket per address, counted before any body is parsed. On `POST /economics/events` the same number limits **refused** requests (401/403) per client IP; requests with a valid admin token are not counted or blocked by it. |
 | `RATE_LIMIT_INGEST_PER_MINUTE` | `1200` | Cost-event ingest (`POST /economics/events`) limit per verified token subject. |

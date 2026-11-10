@@ -63,7 +63,7 @@ Everything is env-driven — see [`.env.example`](.env.example):
 | `DATABASE_URL` | Postgres connection |
 | `REDIS_URL` | Redis connection |
 | `ECONOMICS_PORT` | API port (default 8097) |
-| `DASHBOARD_PORT` | Dashboard dev-server port, used only to build the CORS origin (the Docker dashboard image listens on 8080) |
+| `DASHBOARD_PORT` | Dashboard dev-server port, used only to build the allowed browser origin for CORS and the WebSocket upgrade (the Docker dashboard image listens on 8080) |
 | `ECONOMICS_JWT_SECRET` | JWT signing secret. Without it the API fails closed (and refuses to start with `NODE_ENV=production`) |
 | `ECONOMICS_AUTH_DEV_BYPASS` | Development only: run without a secret (ignored in production) |
 | `ECONOMICS_PRICING_FILE` | Optional JSON pricing table — change prices, add your own model tiers ([docs/PRICING.md](docs/PRICING.md)) |
@@ -76,8 +76,8 @@ and listed in [CHANGELOG.md](CHANGELOG.md). To update: pull the new release,
 `npm ci && npm run build && npm run migrate` (or rebuild the images and run the
 `migrations` target), then restart. Migrations are idempotent and tracked.
 
-Pairs with [bulletproof-event-router](https://github.com/bulletproofsoftware-ai/bulletproof-event-router)
-and [bulletproof-metrics-engine](https://github.com/bulletproofsoftware-ai/bulletproof-metrics-engine),
+Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
+and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),
 but runs standalone.
 
 ## Development

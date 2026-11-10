@@ -93,6 +93,19 @@ export class WebSocketManager {
     req: IncomingMessage,
     callback: (result: boolean, code?: number, message?: string) => void,
   ): void {
+    // Origin check, before any credential is looked at. WebSockets are not
+    // subject to CORS, so without this any web page the operator visits could
+    // open the stream through a proxy that adds the Authorization header (the
+    // dashboard image does) and read live cost events. A browser always sends
+    // Origin on an upgrade; a present Origin must be in the same allowlist the
+    // REST CORS config uses. No Origin header means a non-browser client,
+    // which still has to authenticate below.
+    const origin = req.headers.origin;
+    if (origin !== undefined && !config.allowedOrigins.includes(origin)) {
+      callback(false, 403, 'Origin not allowed');
+      return;
+    }
+
     // Fail closed: with no JWT secret there is no way to authenticate the
     // client, so the upgrade is refused. Previously an unset secret handed
     // every WebSocket client a dev-user ADMIN identity (and only production
