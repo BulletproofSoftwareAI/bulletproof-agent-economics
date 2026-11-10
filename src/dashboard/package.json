@@ -1,11 +1,12 @@
 {
   "name": "agent-economics-dashboard",
   "private": true,
-  "version": "1.1.4",
+  "version": "1.1.5",
   "type": "module",
   "scripts": {
     "dev": "vite --port 8098",
     "build": "vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview --port 8098"
   },
   "dependencies": {

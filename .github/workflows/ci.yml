@@ -7,17 +7,48 @@ on:
 permissions:
   contents: read
 jobs:
+  # The API package: what `Dockerfile` installs and compiles (`npm ci`, `tsc`).
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          # package.json engines: node >= 22.
+          # package.json engines: node >= 22; both Dockerfiles build on node:22.
           node-version: '22'
       - run: npm ci
+      # vitest transpiles with esbuild and never type-checks, so without these
+      # two steps a change that no longer compiles would still show green.
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
       # Note: --dangerouslyIgnoreUnhandledErrors means an unhandled rejection
       # inside a test does not fail the run; only failed assertions do.
       - run: npx vitest run --pool=forks --poolOptions.forks.singleFork=true --dangerouslyIgnoreUnhandledErrors
+
+  # The dashboard has its own package.json and lock file in src/dashboard, which
+  # the root `npm ci` does not touch. These are the steps `src/dashboard/Dockerfile`
+  # runs (`npm ci`, `npm run build`) plus a typecheck: `vite build` does not run
+  # `tsc`. The dashboard has no test suite.
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src/dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Build
+        run: npm run build

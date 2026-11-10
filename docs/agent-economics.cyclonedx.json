@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:9eb8448a-d5a1-46f6-b87b-d85a3a2910f2",
+  "serialNumber": "urn:uuid:b09c90a3-2d91-4f6d-96d0-374ead52b390",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-05T14:12:02.446Z",
+    "timestamp": "2026-11-10T14:36:56.254Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,32 +19,32 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.1.4",
+      "bom-ref": "agent-economics@1.1.5",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.1.4",
+      "purl": "pkg:npm/agent-economics@1.1.5",
       "properties": [],
       "externalReferences": []
     }
   },
   "components": [
     {
-      "bom-ref": "@ioredis/commands@1.5.1",
+      "bom-ref": "@ioredis/commands@2.0.0",
       "type": "library",
       "name": "@ioredis/commands",
-      "version": "1.5.1",
+      "version": "2.0.0",
       "scope": "required",
       "author": "Zihua Li <i@zihua.li> (http://zihua.li)",
       "description": "Redis commands",
-      "purl": "pkg:npm/%40ioredis/commands@1.5.1",
+      "purl": "pkg:npm/%40ioredis/commands@2.0.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/@ioredis/commands/-/commands-1.5.1.tgz"
+          "url": "https://registry.npmjs.org/@ioredis/commands/-/commands-2.0.0.tgz"
         },
         {
           "type": "vcs",
@@ -62,7 +62,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "247f192ffcb0709c91f4c989e4136a66595735942a41b9d564eaa93d0a84d6f1e2160030e0d1dbbc4d0539db8d53c217f5b69b8ad053e3ae7bd4e9cf4d3d1973"
+          "content": "bebc74004fd3d21edc459c1fa35337f42afe66166b91fd15f2640def9c2e70a0b108b0fd97f557ea7a37805beb2ea0f52251bfd4bb735a8bea130dedd15afdce"
         }
       ],
       "licenses": [
@@ -234,19 +234,19 @@
       ]
     },
     {
-      "bom-ref": "cluster-key-slot@1.1.2",
+      "bom-ref": "cluster-key-slot@1.1.1",
       "type": "library",
       "name": "cluster-key-slot",
-      "version": "1.1.2",
+      "version": "1.1.1",
       "scope": "required",
       "author": "Mike Diarmid",
       "description": "Generates CRC hashes for strings - for use by node redis clients to determine key slots.",
-      "purl": "pkg:npm/cluster-key-slot@1.1.2",
+      "purl": "pkg:npm/cluster-key-slot@1.1.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/cluster-key-slot/-/cluster-key-slot-1.1.2.tgz"
+          "url": "https://registry.npmjs.org/cluster-key-slot/-/cluster-key-slot-1.1.1.tgz"
         },
         {
           "type": "vcs",
@@ -264,7 +264,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "44caf4161b5f5de9b28a7a262f886b59c609c665fa75e15d0b1a49ce10edb7180ed7e6dc0a7924fbd76bc9d2d50e600c1bb344e9a37f7e5e05eee714ffdd2000"
+          "content": "af01f051f5cbe340a19b5af4f32ae1537aa952f75596090a35ec9e18f3b19d6f3f4b2543be045a79dfd4cf9e00a9635a4c20138658fa400b374d970a234c4313"
         }
       ],
       "licenses": [
@@ -949,19 +949,19 @@
       ]
     },
     {
-      "bom-ref": "helmet@8.1.0",
+      "bom-ref": "helmet@8.3.0",
       "type": "library",
       "name": "helmet",
-      "version": "8.1.0",
+      "version": "8.3.0",
       "scope": "required",
       "author": "Adam Baldwin <adam@npmjs.com> (https://evilpacket.net)",
       "description": "help secure Express/Connect apps with various HTTP headers",
-      "purl": "pkg:npm/helmet@8.1.0",
+      "purl": "pkg:npm/helmet@8.3.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/helmet/-/helmet-8.1.0.tgz"
+          "url": "https://registry.npmjs.org/helmet/-/helmet-8.3.0.tgz"
         },
         {
           "type": "vcs",
@@ -969,7 +969,7 @@
         },
         {
           "type": "website",
-          "url": "https://helmetjs.github.io/"
+          "url": "https://helmet.js.org/"
         },
         {
           "type": "issue-tracker",
@@ -979,7 +979,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "8ce887c8066c9a7afc2eaa0f1a60a36006a2b96c2300f2e063c657d97ae61dac2df7dfeed72e9182b64c4dea0f7e951b57de8739a958833d6ace445bc39e0f9a"
+          "content": "420a626b0b374a6df402ff046a1eac8cc0996708e506ef84ebcae1a42581b2163595bd3d1ed2f08f91af897d0ec90227fae9544b4897d00c4de67ded2d9cf3d7"
         }
       ],
       "licenses": [
@@ -1088,29 +1088,29 @@
       ]
     },
     {
-      "bom-ref": "ioredis@5.10.1",
+      "bom-ref": "ioredis@6.0.0",
       "type": "library",
       "name": "ioredis",
-      "version": "5.10.1",
+      "version": "6.0.0",
       "scope": "required",
       "author": "Zihua Li <i@zihua.li> (http://zihua.li)",
       "description": "A robust, performance-focused and full-featured Redis client for Node.js.",
-      "purl": "pkg:npm/ioredis@5.10.1",
+      "purl": "pkg:npm/ioredis@6.0.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/ioredis/-/ioredis-5.10.1.tgz"
+          "url": "https://registry.npmjs.org/ioredis/-/ioredis-6.0.0.tgz"
         },
         {
           "type": "vcs",
-          "url": "git://github.com/luin/ioredis.git"
+          "url": "https://github.com/redis/ioredis.git"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "1ee10305323bd1a61dc75bfa53ded26cdc7d175facbd02810e8df4a346fd7f0d39e4b31ea73a4e39dd02720f50ead6ea98148968cb98d1f07bcb0f7fbe305808"
+          "content": "7fe0edb9bc5fa5fe8a605abb5955c9a0e2e7d1b9384c9accacdf52cde13e8eb5ab0968fb5d7ddf03abe4af269f8400d7f86332991c600c90ce237dc23a425cd3"
         }
       ],
       "licenses": [
@@ -1292,40 +1292,6 @@
       ]
     },
     {
-      "bom-ref": "lodash.defaults@4.2.0",
-      "type": "library",
-      "name": "lodash.defaults",
-      "version": "4.2.0",
-      "scope": "required",
-      "author": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)",
-      "description": "The lodash method `_.defaults` exported as a module.",
-      "purl": "pkg:npm/lodash.defaults@4.2.0",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/lodash.defaults/-/lodash.defaults-4.2.0.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://lodash.com/"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "aa3c4f2c7777af90e7b1d19a72a38c53aa5bfdabc9cdd87db455f6ca6828644dbb0668d7acdcbfcb82e86a24de01bf8ede02fc01fa491ada9f5ff69eda579861"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
       "bom-ref": "lodash.includes@4.3.0",
       "type": "library",
       "name": "lodash.includes",
@@ -1349,40 +1315,6 @@
         {
           "alg": "SHA-512",
           "content": "5b7071ea67644531ad9492123af543fe56ea8d394f3d40d33279576459d5c22f4d289ead88093a2d5765859326d7b5598acaa129c833a4ee56cfdd4f0ade5bd3"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "bom-ref": "lodash.isarguments@3.1.0",
-      "type": "library",
-      "name": "lodash.isarguments",
-      "version": "3.1.0",
-      "scope": "required",
-      "author": "John-David Dalton <john.david.dalton@gmail.com> (http://allyoucanleet.com/)",
-      "description": "The lodash method `_.isArguments` exported as a module.",
-      "purl": "pkg:npm/lodash.isarguments@3.1.0",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/lodash.isarguments/-/lodash.isarguments-3.1.0.tgz"
-        },
-        {
-          "type": "website",
-          "url": "https://lodash.com/"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7218b834766566a643d7c6b48a60c79d93eb0de05b4ed54dec65ccc2e19d447f6aa2dc408d8b376952ca73bccd386f5e75d4792ac77caef14405cf52b2080fa6"
         }
       ],
       "licenses": [
@@ -2234,48 +2166,6 @@
       ]
     },
     {
-      "bom-ref": "redis-parser@3.0.0",
-      "type": "library",
-      "name": "redis-parser",
-      "version": "3.0.0",
-      "scope": "required",
-      "author": "Ruben Bridgewater",
-      "description": "Javascript Redis protocol (RESP) parser",
-      "purl": "pkg:npm/redis-parser@3.0.0",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/redis-parser/-/redis-parser-3.0.0.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "git+https://github.com/NodeRedis/node-redis-parser.git"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/NodeRedis/node-redis-parser#readme"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/NodeRedis/node-redis-parser/issues"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "0c99c601e7a74dda4c107eae00944afee8b21081fd595b149a82f0cee77018953064fa7cd0f0c158f1d748018d3f036f21701b7bb312501d73405ba016697ae8"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
       "bom-ref": "safe-buffer@5.2.1",
       "type": "library",
       "name": "safe-buffer",
@@ -2728,18 +2618,18 @@
       ]
     },
     {
-      "bom-ref": "uuid@14.0.1",
+      "bom-ref": "uuid@14.0.3",
       "type": "library",
       "name": "uuid",
-      "version": "14.0.1",
+      "version": "14.0.3",
       "scope": "required",
       "description": "RFC9562 UUIDs",
-      "purl": "pkg:npm/uuid@14.0.1",
+      "purl": "pkg:npm/uuid@14.0.3",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/uuid/-/uuid-14.0.1.tgz"
+          "url": "https://registry.npmjs.org/uuid/-/uuid-14.0.3.tgz"
         },
         {
           "type": "vcs",
@@ -2749,7 +2639,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e99c73569cc35c36b76c959a1e29556b203e047ff5ce6c42268560be6a899e277f80fa0a1f152b4bf682fd3e8b190b4d1d3f971c6f5f5cf241e1df88ad4df413"
+          "content": "49ce6ed555659fddf2d579f3e11f82ba739973b47d2d47139a18fb45cec48371d571feeb567d853a86bcd767ded16f29de30fbc5ea064986dfa821861f607ac7"
         }
       ],
       "licenses": [
@@ -2873,23 +2763,23 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.1.4",
+      "ref": "agent-economics@1.1.5",
       "dependsOn": [
         "cors@2.8.6",
         "express@4.22.1",
         "express-rate-limit@8.6.0",
-        "helmet@8.1.0",
-        "ioredis@5.10.1",
+        "helmet@8.3.0",
+        "ioredis@6.0.0",
         "jsonwebtoken@9.0.3",
         "nodemailer@10.2.1",
         "pg@8.22.0",
-        "uuid@14.0.1",
+        "uuid@14.0.3",
         "ws@8.21.1",
         "zod@4.6.7"
       ]
     },
     {
-      "ref": "@ioredis/commands@1.5.1",
+      "ref": "@ioredis/commands@2.0.0",
       "dependsOn": []
     },
     {
@@ -2927,7 +2817,7 @@
       "dependsOn": []
     },
     {
-      "ref": "cluster-key-slot@1.1.2",
+      "ref": "cluster-key-slot@1.1.1",
       "dependsOn": []
     },
     {
@@ -3068,7 +2958,7 @@
       "dependsOn": []
     },
     {
-      "ref": "helmet@8.1.0",
+      "ref": "helmet@8.3.0",
       "dependsOn": []
     },
     {
@@ -3092,16 +2982,13 @@
       "dependsOn": []
     },
     {
-      "ref": "ioredis@5.10.1",
+      "ref": "ioredis@6.0.0",
       "dependsOn": [
-        "@ioredis/commands@1.5.1",
-        "cluster-key-slot@1.1.2",
+        "@ioredis/commands@2.0.0",
+        "cluster-key-slot@1.1.1",
         "debug@4.4.3",
         "denque@2.1.0",
-        "lodash.defaults@4.2.0",
-        "lodash.isarguments@3.1.0",
         "redis-errors@1.2.0",
-        "redis-parser@3.0.0",
         "standard-as-callback@2.1.0"
       ]
     },
@@ -3144,15 +3031,7 @@
       ]
     },
     {
-      "ref": "lodash.defaults@4.2.0",
-      "dependsOn": []
-    },
-    {
       "ref": "lodash.includes@4.3.0",
-      "dependsOn": []
-    },
-    {
-      "ref": "lodash.isarguments@3.1.0",
       "dependsOn": []
     },
     {
@@ -3275,12 +3154,6 @@
       "dependsOn": []
     },
     {
-      "ref": "redis-parser@3.0.0",
-      "dependsOn": [
-        "redis-errors@1.2.0"
-      ]
-    },
-    {
       "ref": "safe-buffer@5.2.1",
       "dependsOn": []
     },
@@ -3354,7 +3227,7 @@
       "dependsOn": []
     },
     {
-      "ref": "uuid@14.0.1",
+      "ref": "uuid@14.0.3",
       "dependsOn": []
     },
     {
