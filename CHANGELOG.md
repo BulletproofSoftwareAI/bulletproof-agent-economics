@@ -4,6 +4,116 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
+## 1.1.5 — 2026-11-10
+
+Fixes from the 2026-11-10 security review, CI that covers the compiler and the
+dashboard, and a dependency round.
+
+### Behaviour changes that can break an existing setup
+- **The dashboard image answers only to its own host names.** nginx serves the names
+  in the new `ECONOMICS_DASHBOARD_SERVER_NAME` (default `localhost 127.0.0.1 [::1]`)
+  and closes the connection without a reply for any other `Host`. A dashboard reached
+  under another name (a LAN address, a DNS name, a reverse proxy that passes its own
+  `Host`) stops answering until that name is listed, for example
+  `-e ECONOMICS_DASHBOARD_SERVER_NAME="dash.internal"`.
+- **The dashboard's `/economics` proxy is read-only.** Only `GET` and `HEAD` pass (a
+  WebSocket upgrade is a `GET`); every other method gets 403. The dashboard itself only
+  reads. Anything else that sent writes through the dashboard port, relying on the
+  token nginx adds, must call the API directly with its own token.
+- **The dashboard's `/economics` proxy checks `Origin`.** A request that carries an
+  `Origin` header gets 403 unless the host (and port) in it equals the request's
+  `Host`. A reverse proxy in front of the dashboard that rewrites `Host` but leaves
+  `Origin` alone trips this.
+- **The API's WebSocket checks `Origin`.** An upgrade of `/economics/stream` whose
+  `Origin` is not on the CORS allowlist (`http://localhost:$DASHBOARD_PORT`,
+  `http://localhost:3000`) gets 403 before any credential is read. The list cannot be
+  configured beyond `DASHBOARD_PORT`. Clients that send no `Origin` (scripts, services)
+  are unaffected and still have to authenticate. A browser page on any other origin
+  that connected straight to the API's WebSocket is now refused; connect through the
+  dashboard image's proxy, which checks the origin itself and does not forward it.
+- **ioredis 6 negotiates RESP3 by default** (ioredis 5 used RESP2). See Dependencies
+  for what was and was not checked. A Redis Cluster, Sentinel, or a TLS/ACL proxy in
+  front of `REDIS_URL` should be smoke-tested before upgrading.
+
+### Security
+Findings from the 2026-11-10 organisation security review.
+
+- **WebSocket upgrades check `Origin`.** WebSockets are not covered by CORS, so a web
+  page on any site could open `/economics/stream` through a proxy that adds the
+  `Authorization` header (the dashboard image's nginx does) and read live cost events.
+  `WebSocketManager` now refuses an `Origin` outside the allowlist with 403. The REST
+  CORS configuration and this check read one list, `config.allowedOrigins`; the CORS
+  origins themselves are unchanged.
+- **The dashboard's token-injecting proxy is limited** (`src/dashboard/Dockerfile`):
+  `GET`/`HEAD` only, same-host `Origin`, and a `server_name` restriction with a default
+  server that drops unknown hosts, which stops a DNS-rebinding page from reaching the
+  proxy. `Origin` is not forwarded to the API. **Verified only in part:** the nginx
+  configuration validates and refused requests were probed, but an allowed request
+  reaching the API with the token injected was not confirmed end to end, and no
+  automated test covers the nginx configuration.
+- **Install guide publishes the dashboard on loopback** (`-p 127.0.0.1:8080:8080`) and
+  explains why: whoever can reach the port needs no credential of their own.
+
+### Dependencies
+- **`ioredis` 5.10.1 → 6.0.0** (runtime, major). Requires Node 20+ (this package
+  requires 22+) and uses RESP3 by default. The test suite mocks Redis, so a probe with
+  the client options of `src/redis.ts` ran every command shape the service uses against
+  real servers: on Redis 7 the replies of 5.10.1 and 6.0.0 were identical, and on
+  Redis 5 (no RESP3) 6.0.0 still connected and returned identical replies. **Not
+  tested:** Redis Cluster, Sentinel, a TLS/ACL-proxied managed Redis.
+  `lodash.defaults`, `lodash.isarguments` and `redis-parser` leave the runtime tree;
+  `@ioredis/commands` moves 1.5.1 → 2.0.0 and `cluster-key-slot` 1.1.2 → 1.1.1.
+- **`helmet` 8.1.0 → 8.3.0** and **`uuid` 14.0.1 → 14.0.3** (runtime).
+- **`typescript` 5.9.3 → 7.0.2** (dev/build only, root and `src/dashboard`). TypeScript
+  7 is the native compiler and installs a per-platform `@typescript/typescript-*`
+  package. `tsc --noEmit` and the `tsc` build pass on Node 22 for the root package, and
+  `tsc --noEmit` and `vite build` pass for the dashboard; CI now runs all four. The
+  review on the upgrade reported the 51 emitted `.js` files byte-identical to the
+  5.9.3 output, with two `.d.ts` files differing only in quote style; that comparison
+  was not repeated for this release.
+- **GitHub Actions:** `actions/checkout` 4.4.0 → 7.0.1, `actions/setup-node` 4.4.0 →
+  7.1.0, `ossf/scorecard-action` 2.4.0 → 2.5.0, all pinned by commit SHA.
+- `npm audit --omit=dev` (root) and `npm audit` (dashboard): 0 vulnerabilities on
+  2026-11-10. The SBOM ([docs/SBOM.md](docs/SBOM.md),
+  `docs/agent-economics.cyclonedx.json`) is regenerated: 81 runtime components, was 84.
+
+### CI
+- **CI typechecks and builds, and covers the dashboard.** Until now the workflow ran
+  only the root `npm ci` and vitest, which transpiles with esbuild and never
+  type-checks, and nothing installed or built `src/dashboard`. Two Dependabot pull
+  requests for the dashboard showed green while `npm ci` in `src/dashboard` failed with
+  `ERESOLVE`. The `test` job now also runs `npm run typecheck` and `npm run build`; a
+  new `dashboard` job runs `npm ci`, `npm run typecheck` and `npm run build` in
+  `src/dashboard` (it has no test suite). Both use Node 22, as the Dockerfiles do, and
+  have a 15-minute timeout. `src/dashboard/package.json` gains the `typecheck` script
+  (`tsc --noEmit`). Still not in CI: the Docker image builds, and a typecheck of the
+  root test files (`tsconfig.json` excludes `**/__tests__/**`).
+- **CodeQL no longer fails where code scanning is unavailable.** A `gate` job asks the
+  API whether the repository is private; while it is (and the repository variable
+  `CODEQL_ON_PRIVATE` is not `true`) the analysis is skipped, not failed. **CodeQL
+  therefore does not analyse this repository at the moment**; it starts by itself when
+  the repository is public.
+- **OpenSSF Scorecard: action v2.5.0 and the same gate** (`SCORECARD_ON_PRIVATE`).
+  v2.4.0 pulled its image from gcr.io, which no longer serves it (the known issue
+  listed under 1.1.4); from v2.4.3 the image comes from ghcr.io. The workflow is green
+  again because the gate skips the analysis; **v2.5.0 itself has not yet run in this
+  repository.**
+
+### Docs
+- Repository links point at the `BulletproofSoftwareAI` organisation.
+
+### Accepted risk
+- **vitest 3.2.7 at the root stays**, unchanged from 1.1.4 (dev-only; 1 moderate and 2
+  critical advisories in `npm audit`, 0 with `--omit=dev`). The acceptance still expires
+  on 2026-11-16. See [SECURITY.md](SECURITY.md#accepted-dev-only-risk-2026-11-05).
+
+### Tests
+- `src/api/__tests__/ws-origin-check.test.ts`, a real HTTP server and a real `ws`
+  client: a foreign `Origin` is refused with and without a valid token, an `Origin`
+  that only shares a prefix with an allowed one is refused, every allowlisted `Origin`
+  is accepted, and a client without `Origin` is accepted with a token and gets 401
+  without one.
+
 ## 1.1.4 — 2026-11-05
 
 Known issue found after release:

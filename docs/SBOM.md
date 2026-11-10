@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.1.4** (`package.json` version). Regenerated 2026-11-05; 1.1.1 to 1.1.4 change no runtime dependency (1.1.4 changes only the dashboard's dev/build lock), so the 84 components are the same as 1.1.0's.
+**Release: 1.1.5** (`package.json` version). Regenerated 2026-11-10 for the 1.1.5 runtime dependency updates (`helmet`, `ioredis`, `uuid`): 81 components, down from the 84 that 1.1.0 to 1.1.4 shipped.
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,16 +16,16 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.1.4`) come from `package.json` either way.
+(`pkg:npm/agent-economics@1.1.5`) come from `package.json` either way.
 
 ## Summary
 
-- **Runtime components (production, `--omit dev`): 84**
+- **Runtime components (production, `--omit dev`): 81**
 - **License distribution:**
 
 | License | Count |
 |---------|-------|
-| MIT | 75 |
+| MIT | 72 |
 | ISC | 4 |
 | Apache-2.0 | 3 |
 | BSD-3-Clause | 1 |
@@ -41,12 +41,12 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 | `cors` | 2.8.6 | MIT |
 | `express` | 4.22.1 | MIT |
 | `express-rate-limit` | 8.6.0 | MIT |
-| `helmet` | 8.1.0 | MIT |
-| `ioredis` | 5.10.1 | MIT |
+| `helmet` | 8.3.0 | MIT |
+| `ioredis` | 6.0.0 | MIT |
 | `jsonwebtoken` | 9.0.3 | MIT |
 | `nodemailer` | 10.2.1 | MIT-0 |
 | `pg` | 8.22.0 | MIT |
-| `uuid` | 14.0.1 | MIT |
+| `uuid` | 14.0.3 | MIT |
 | `ws` | 8.21.1 | MIT |
 | `zod` | 4.6.7 | MIT |
 
@@ -56,6 +56,13 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 > (2.0.8), `body-parser` (1.20.9) and `qs` (6.17.0) were refreshed, to clear
 > every `npm audit --omit=dev` advisory: the release ships with 0 known
 > vulnerabilities in runtime dependencies (audit run 2026-10-29).
+>
+> 1.1.5 updates `helmet` (8.1.0 → 8.3.0), `ioredis` (5.10.1 → 6.0.0) and `uuid`
+> (14.0.1 → 14.0.3). `ioredis` 6 no longer depends on `lodash.defaults`,
+> `lodash.isarguments` or `redis-parser`, which leave the tree; its
+> `@ioredis/commands` moves 1.5.1 → 2.0.0 and it pins `cluster-key-slot` to
+> 1.1.1 (was 1.1.2). `npm audit --omit=dev` still reports 0 vulnerabilities
+> (audit run 2026-11-10).
 
 ## Dev dependencies (not shipped)
 
