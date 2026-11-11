@@ -9,7 +9,9 @@ permissions:
 jobs:
   # The API package: what `Dockerfile` installs and compiles (`npm ci`, `tsc`).
   test:
-    runs-on: ubuntu-latest
+    # Self-hosted when the repository variable BP_RUNNER_LINUX is set (value: the runner
+    # label, bp-gha-linux-arm64); GitHub-hosted when it is not. Delete the variable to go back.
+    runs-on: ${{ vars.BP_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -35,7 +37,7 @@ jobs:
   # runs (`npm ci`, `npm run build`) plus a typecheck: `vite build` does not run
   # `tsc`. The dashboard has no test suite.
   dashboard:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.BP_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 15
     permissions:
       contents: read
