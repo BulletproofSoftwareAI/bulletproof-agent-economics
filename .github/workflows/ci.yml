@@ -54,3 +54,29 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
+
+  # The dashboard image's nginx configuration (the heredoc in `src/dashboard/Dockerfile`)
+  # under a real nginx: an allowed request reaches the upstream with the token injected.
+  # GitHub-hosted on purpose: the test needs an nginx binary, and the self-hosted runner
+  # has none and no sudo to install one, so the `test` job above skips this file.
+  # DASHBOARD_PROXY_TEST_REQUIRED=1 turns that skip into a failure here.
+  dashboard-proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Install nginx
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          nginx -v
+      - run: npm ci
+      - name: Proxy test (fails if skipped)
+        env:
+          DASHBOARD_PROXY_TEST_REQUIRED: '1'
+        run: npx vitest run src/api/__tests__/dashboard-proxy-token-injection.test.ts --reporter=verbose
