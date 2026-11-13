@@ -29,6 +29,30 @@ export interface OverrideInput {
   rationale: string;
 }
 
+// The task description is prompt text. Only its start is kept in a stored or
+// broadcast routing decision: the dashboard Routing Feed shows this many characters.
+const LOGGED_DESCRIPTION_MAX = 100;
+
+/**
+ * The copy of a routing decision that leaves the request: the cost_events row
+ * (served by /economics/routing/history and /economics/live) and the WebSocket
+ * broadcast. The caller of routeTask() still gets the decision with its own text.
+ */
+function forLog(decision: RoutingDecision): RoutingDecision {
+  const text = decision.signals_used.task_description;
+  if (typeof text !== 'string') return decision;
+  // By code point, so a surrogate pair is never split (jsonb rejects half of one).
+  const chars = Array.from(text);
+  if (chars.length <= LOGGED_DESCRIPTION_MAX) return decision;
+  return {
+    ...decision,
+    signals_used: {
+      ...decision.signals_used,
+      task_description: `${chars.slice(0, LOGGED_DESCRIPTION_MAX).join('')}…`,
+    },
+  };
+}
+
 export class ModelRouter {
   private auditBridge: AuditBusBridge | null = null;
   private onRoutingDecision: ((decision: RoutingDecision & { agent_id: string }) => void) | null = null;
@@ -73,7 +97,7 @@ export class ModelRouter {
 
     // Notify WebSocket subscribers
     if (this.onRoutingDecision) {
-      this.onRoutingDecision({ ...decision, agent_id: input.agentId });
+      this.onRoutingDecision({ ...forLog(decision), agent_id: input.agentId });
     }
 
     return decision;
@@ -193,7 +217,7 @@ export class ModelRouter {
         agentId,
         decision.model_id,
         decision.model_tier,
-        JSON.stringify(decision.signals_used),
+        JSON.stringify(forLog(decision).signals_used),
         isOverride,
         overrideBy ?? null,
       ],
