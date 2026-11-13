@@ -21,3 +21,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # upload-sarif is used only by scorecard.yml's `analysis` job, which is skipped while this
+    # repository is private (code scanning is not available), so no run can exercise a bump.
+    # Remove this ignore when the repository is public and that job runs.
+    ignore:
+      - dependency-name: "github/codeql-action/upload-sarif"
