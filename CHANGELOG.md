@@ -4,6 +4,75 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
+## 1.1.6 — 2026-11-14
+
+The Low finding assigned to this repository in the 2026-11-13 triage of the 2026-11-10
+security review, the missing positive test of the dashboard token proxy, and a
+dependency round that moves the dashboard to vite 8 and react 19.
+
+### Behaviour changes that can break an existing setup
+- **Logged routing decisions keep only the start of the task description.**
+  `routing_signals.task_description` in new `cost_events` rows written by
+  `/economics/route` (and by `ModelRouter.overrideRoute`) holds at most 100 characters
+  plus `…`. Anything that read the full prompt back from
+  `GET /economics/routing/history`, `GET /economics/live` (`recent_events`) or the
+  `routing_decision` WebSocket message now gets the shortened text. The dashboard
+  Routing Feed already cut the text at 100 characters, so it shows the same thing.
+  Rows written before this change are not rewritten: they keep the full text until
+  they are deleted.
+
+### Security
+- **Triage row 24: `POST /economics/route` stored the raw prompt text** (#22).
+  `taskDescription` went into `cost_events.routing_signals` and was broadcast on the
+  WebSocket, and `GET /economics/routing/history` and `GET /economics/live` serve the
+  stored row to every authenticated reader. `src/router/model-router.ts` now keeps the
+  first 100 characters followed by `…` in the stored row and in the `routing_decision`
+  broadcast. Routing still reads the whole text, and the HTTP caller still gets its own
+  text back in the response. **Not changed:** `POST /economics/events` accepts a
+  caller-supplied `routing_signals` object and stores it as sent, and the first 100
+  characters of a prompt are still stored and shown.
+
+### Dependencies
+- **`nodemailer` 10.2.1 → 10.4.0** (runtime) (#6).
+- **Dashboard: `d3` 7.9.0 → 7.9.2** (#15).
+- **Dashboard: `vite` 6.4.5 → 8.3.5, `@vitejs/plugin-react` 4.7.0 → 6.1.2, `react` and
+  `react-dom` 18.3.x → 19.3.1, `@types/react` and `@types/react-dom` 18.3.x → 19.3.0**
+  (#20), taken together because each fails `npm ci` on its own with `ERESOLVE`. vite and
+  plugin-react are the newest versions that were at least 14 days old. 102 packages
+  leave the dashboard's lock file and 30 enter it. vite 8 no longer depends on esbuild,
+  so the `esbuild` entry under `overrides` no longer matches anything; it is left in
+  place.
+- `npm audit --omit=dev` (root): 0 vulnerabilities on 2026-11-14. The SBOM
+  ([docs/SBOM.md](docs/SBOM.md), `docs/agent-economics.cyclonedx.json`) is regenerated:
+  81 runtime components, as in 1.1.5.
+
+### CI
+- **CI runs on the organisation's self-hosted runner when the repository variable
+  `BP_RUNNER_LINUX` is set** (#19), with the GitHub-hosted image as the fallback;
+  deleting the variable returns CI to GitHub-hosted runners. Only `runs-on` lines and
+  comments change. The analysis jobs (CodeQL, Scorecard) stay GitHub-hosted and are
+  skipped while the repository is private.
+- **New job `dashboard-proxy`** (#21) on GitHub-hosted `ubuntu-24.04` installs nginx
+  with apt and runs the proxy test below with `DASHBOARD_PROXY_TEST_REQUIRED=1`, which
+  turns a skip into a failure. The `test` job also collects that file and skips it; that
+  skip is not a pass.
+- **Dependabot holds `github/codeql-action/upload-sarif`** (#23). The action is used
+  only by `scorecard.yml`'s `analysis` job, which is skipped while the repository is
+  private, so no run can exercise a bump. Whether Dependabot honours the exact name is
+  confirmed only when it next runs and does not reopen the bump.
+
+### Tests
+- `src/api/__tests__/dashboard-proxy-token-injection.test.ts` (#21) starts a real nginx
+  on the template from `src/dashboard/Dockerfile` in front of a recording HTTP server:
+  an allowed `GET /economics/summary` reaches the upstream with the configured token, a
+  spoofed `Authorization` header does not survive, and a `POST` gets 403 and never
+  reaches the upstream. This is the positive test the 1.1.5 entry listed as missing.
+  Not covered: the foreign-`Origin` 403 and the unknown-`Host` 444, the pinned
+  `nginxinc/nginx-unprivileged:alpine` image (the test uses the distribution's nginx),
+  and a WebSocket upgrade through the proxy.
+- `src/router/__tests__/routing-log-description.test.ts` (#22), 6 tests: the stored row
+  and the broadcast hold only the first 100 characters.
+
 ## 1.1.5 — 2026-11-10
 
 Fixes from the 2026-11-10 security review, CI that covers the compiler and the
