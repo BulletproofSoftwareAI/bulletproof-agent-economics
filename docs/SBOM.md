@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.1.5** (`package.json` version). Regenerated 2026-11-10 for the 1.1.5 runtime dependency updates (`helmet`, `ioredis`, `uuid`): 81 components, down from the 84 that 1.1.0 to 1.1.4 shipped.
+**Release: 1.1.6** (`package.json` version). Regenerated 2026-11-14 for the 1.1.6 runtime dependency update (`nodemailer`): 81 components, as in 1.1.5 (1.1.0 to 1.1.4 shipped 84).
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,7 +16,7 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.1.5`) come from `package.json` either way.
+(`pkg:npm/agent-economics@1.1.6`) come from `package.json` either way.
 
 ## Summary
 
@@ -44,7 +44,7 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 | `helmet` | 8.3.0 | MIT |
 | `ioredis` | 6.0.0 | MIT |
 | `jsonwebtoken` | 9.0.3 | MIT |
-| `nodemailer` | 10.2.1 | MIT-0 |
+| `nodemailer` | 10.4.0 | MIT-0 |
 | `pg` | 8.22.0 | MIT |
 | `uuid` | 14.0.3 | MIT |
 | `ws` | 8.21.1 | MIT |
@@ -63,6 +63,9 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 > `@ioredis/commands` moves 1.5.1 → 2.0.0 and it pins `cluster-key-slot` to
 > 1.1.1 (was 1.1.2). `npm audit --omit=dev` still reports 0 vulnerabilities
 > (audit run 2026-11-10).
+>
+> 1.1.6 updates `nodemailer` (10.2.1 → 10.4.0); no other runtime component changes.
+> `npm audit --omit=dev` still reports 0 vulnerabilities (audit run 2026-11-14).
 
 ## Dev dependencies (not shipped)
 

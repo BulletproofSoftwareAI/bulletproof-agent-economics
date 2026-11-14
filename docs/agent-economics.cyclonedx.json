@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:b09c90a3-2d91-4f6d-96d0-374ead52b390",
+  "serialNumber": "urn:uuid:fa12aad9-b5d0-4f3e-aadd-614d8302510a",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-10T14:36:56.254Z",
+    "timestamp": "2026-11-14T00:19:37.274Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.1.5",
+      "bom-ref": "agent-economics@1.1.6",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.1.5",
+      "purl": "pkg:npm/agent-economics@1.1.6",
       "properties": [],
       "externalReferences": []
     }
@@ -1682,19 +1682,19 @@
       ]
     },
     {
-      "bom-ref": "nodemailer@10.2.1",
+      "bom-ref": "nodemailer@10.4.0",
       "type": "library",
       "name": "nodemailer",
-      "version": "10.2.1",
+      "version": "10.4.0",
       "scope": "required",
       "author": "Andris Reinman",
       "description": "Easy as cake e-mail sending from your Node.js applications",
-      "purl": "pkg:npm/nodemailer@10.2.1",
+      "purl": "pkg:npm/nodemailer@10.4.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.2.1.tgz"
+          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.4.0.tgz"
         },
         {
           "type": "vcs",
@@ -1712,7 +1712,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "66b0cdb0f1680ccc1e7cdb3bb09c2b622109fc21b80a52560d9bf4e62349b040566bc1910ebcb54091d3271b2e4c063d7830ca8d7e24faadd2c6c95724e6a8ef"
+          "content": "7f2cbaaf84397ae449f50af70adb3d2bb499adf7bdce6cfda0b398880474d8c10944345c8bef7dcb43a86016018292df7ceaa49235eb07f776e957e23237bf90"
         }
       ],
       "licenses": [
@@ -2763,7 +2763,7 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.1.5",
+      "ref": "agent-economics@1.1.6",
       "dependsOn": [
         "cors@2.8.6",
         "express@4.22.1",
@@ -2771,7 +2771,7 @@
         "helmet@8.3.0",
         "ioredis@6.0.0",
         "jsonwebtoken@9.0.3",
-        "nodemailer@10.2.1",
+        "nodemailer@10.4.0",
         "pg@8.22.0",
         "uuid@14.0.3",
         "ws@8.21.1",
@@ -3079,7 +3079,7 @@
       "dependsOn": []
     },
     {
-      "ref": "nodemailer@10.2.1",
+      "ref": "nodemailer@10.4.0",
       "dependsOn": []
     },
     {
