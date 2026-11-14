@@ -30,7 +30,7 @@ jobs:
         run: npm run build
       # Note: --dangerouslyIgnoreUnhandledErrors means an unhandled rejection
       # inside a test does not fail the run; only failed assertions do.
-      - run: npx vitest run --pool=forks --poolOptions.forks.singleFork=true --dangerouslyIgnoreUnhandledErrors
+      - run: npx vitest run --pool=forks --maxWorkers=1 --dangerouslyIgnoreUnhandledErrors
 
   # The dashboard has its own package.json and lock file in src/dashboard, which
   # the root `npm ci` does not touch. These are the steps `src/dashboard/Dockerfile`

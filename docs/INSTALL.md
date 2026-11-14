@@ -60,7 +60,7 @@ npx vitest run         # tests
 
 > **Test runner note:** in CI this project runs vitest single-fork to avoid a
 > tinypool worker crash:
-> `npx vitest run --pool=forks --poolOptions.forks.singleFork=true --dangerouslyIgnoreUnhandledErrors`.
+> `npx vitest run --pool=forks --maxWorkers=1 --dangerouslyIgnoreUnhandledErrors`.
 > The live-Postgres migration tests (008, 010) are skipped unless
 > `TEST_DATABASE_URL` points at a disposable database that already has every
 > migration applied (`DATABASE_URL=<that database> npm run migrate` first); on
