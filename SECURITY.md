@@ -42,8 +42,14 @@ against researchers acting in good faith under this policy.
 
 ## Accepted dev-only risk (2026-11-05)
 
-`npm audit --package-lock-only` at the repository root reports three advisories in the
-test runner, all in dev dependencies (`npm audit --omit=dev` is 0):
+**Closed on 2026-11-14.** The risk was accepted on 2026-11-05 and closed by moving the
+root devDependency `vitest` from 3.2.7 to 4.1.12. `@vitest/mocker` is 4.1.12 and tinypool
+is no longer in `package-lock.json` (vitest 4 does not use it). No accepted dev-only risk
+is open.
+
+What was accepted: on 2026-11-05 `npm audit --package-lock-only` at the repository root
+reported three advisories in the test runner, all in dev dependencies
+(`npm audit --omit=dev` was 0):
 
 | Package (locked) | Advisories | Severity | Fixed in |
 |---|---|---|---|
@@ -55,13 +61,17 @@ Every fix is a vitest semver-major (3 → 4 or 5). Tried on 2026-11-05 with vite
 (published 2026-10-15, the lowest fixing release older than 14 days): `npx tsc --noEmit`
 passes, but the CI test command fails before any test runs (`Unknown option
 --poolOptions`: vitest 4 removed `poolOptions`), and with the vitest 4 equivalent flags
-(`--maxWorkers=1 --isolate=false`) 13 tests fail. The upgrade therefore needs test and CI
-changes and is not taken in 1.1.4. The same port is needed for every vitest 4 or 5 release,
-including 5.0.3 (2026-09-30) and 5.0.5 (2026-10-15), which are already older than 14 days.
+(`--maxWorkers=1 --isolate=false`) 13 tests fail. The upgrade was therefore not taken in
+1.1.4.
 
-Why the risk is accepted for now: vitest, @vitest/mocker and tinypool are not in the
+Why the risk was accepted until then: vitest, @vitest/mocker and tinypool are not in the
 runtime image (`npm ci --omit=dev`) or the runtime SBOM. They run only when a developer or
 CI runs the test suite against this repository's own test files; the advisories need an
 attacker to control test options, mock registrations or the files a test redirects to.
-This acceptance expires on 2026-11-16: by then the suite is ported to vitest 4 or later,
-or the risk is reviewed again and this section updated.
+The acceptance was set to expire on 2026-11-16.
+
+How it was closed: the 2026-11-05 trial ran with `--isolate=false`. The CI test command
+is now `npx vitest run --pool=forks --maxWorkers=1 --dangerouslyIgnoreUnhandledErrors`,
+which keeps the run to one fork at a time and leaves file isolation on. With it the suite
+passes on vitest 4.1.12 with the same totals as on vitest 3.2.7 (333 passed, 7 skipped),
+and no test file was changed.

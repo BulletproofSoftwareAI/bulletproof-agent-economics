@@ -4,6 +4,19 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
+## Unreleased
+
+### Security
+- **`vitest` 3.2.7 → 4.1.12 at the root** (dev-only), with the `@vitest/*` packages; tinypool
+  is removed from the lock file (vitest 4 does not use it). Closes tinypool
+  GHSA-5gmw-xhrv-c9v3 and GHSA-85c8-ppgw-ccpr (critical) and @vitest/mocker / vitest
+  GHSA-82fw-gwwq-j7x9 and GHSA-qxg6-89mg-rqv8 (moderate), the dev-only risk accepted in
+  1.1.4. See [SECURITY.md](SECURITY.md#accepted-dev-only-risk-2026-11-05).
+- **CI test command:** vitest 4 removed `poolOptions`, so
+  `--poolOptions.forks.singleFork=true` becomes `--maxWorkers=1` in
+  `.github/workflows/ci.yml` and `docs/INSTALL.md`. Test totals in CI are unchanged:
+  333 passed, 7 skipped.
+
 ## 1.1.6 — 2026-11-14
 
 The Low finding assigned to this repository in the 2026-11-13 triage of the 2026-11-10
