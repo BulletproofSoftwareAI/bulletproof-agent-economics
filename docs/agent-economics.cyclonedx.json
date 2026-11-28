@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.1.6",
+      "bom-ref": "agent-economics@1.1.7",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.1.6",
+      "version": "1.1.7",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.1.6",
+      "purl": "pkg:npm/agent-economics@1.1.7",
       "properties": [],
       "externalReferences": []
     }
@@ -2763,7 +2763,7 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.1.6",
+      "ref": "agent-economics@1.1.7",
       "dependsOn": [
         "cors@2.8.6",
         "express@4.22.1",

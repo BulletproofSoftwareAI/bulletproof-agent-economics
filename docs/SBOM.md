@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.1.6** (`package.json` version). Regenerated 2026-11-14 for the 1.1.6 runtime dependency update (`nodemailer`): 81 components, as in 1.1.5 (1.1.0 to 1.1.4 shipped 84).
+**Release: 1.1.7** (`package.json` version). Regenerated 2026-11-14 for the 1.1.6 runtime dependency update (`nodemailer`): 81 components, as in 1.1.5 (1.1.0 to 1.1.4 shipped 84). 1.1.7 changes no runtime component; only the root component's version moves to 1.1.7.
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,7 +16,7 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.1.6`) come from `package.json` either way.
+(`pkg:npm/agent-economics@1.1.7`) come from `package.json` either way.
 
 ## Summary
 
@@ -66,6 +66,10 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 >
 > 1.1.6 updates `nodemailer` (10.2.1 → 10.4.0); no other runtime component changes.
 > `npm audit --omit=dev` still reports 0 vulnerabilities (audit run 2026-11-14).
+>
+> 1.1.7 changes no runtime component (`vitest` and `tsx` are dev-only).
+> `npm audit --omit=dev` still reports 0 vulnerabilities, at the root and in `src/dashboard`
+> (audit run 2026-11-28).
 
 ## Dev dependencies (not shipped)
 
