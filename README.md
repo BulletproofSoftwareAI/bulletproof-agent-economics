@@ -37,6 +37,42 @@ calculation; the token-optimizer cache layers. See
 
 ## Run it
 
+### With Docker Compose (brings its own Postgres and Redis)
+
+```bash
+git clone https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics.git
+cd bulletproof-agent-economics
+cp .env.example .env
+sed -i.bak -e "s/^ECONOMICS_DB_PASSWORD=.*/ECONOMICS_DB_PASSWORD=$(openssl rand -hex 24)/" \
+           -e "s/^ECONOMICS_JWT_SECRET=.*/ECONOMICS_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
+docker compose up -d --build --wait
+curl -s http://127.0.0.1:8097/economics/health
+# {"status":"ok","service":"agent-economics","version":"...",...}
+```
+
+[`compose.yaml`](compose.yaml) starts Postgres (pgvector/pg16) and Redis (Valkey), both pinned
+by digest and reachable only inside the stack, runs the SQL migrations once, then starts the API
+on `127.0.0.1:8097`. Set `ECONOMICS_PORT` in `.env` to publish it on another host port.
+`docker compose down` stops it; `docker compose down -v` also deletes the data volumes.
+
+Dashboard (optional): mint a viewer token, put it in `.env`, start the `dashboard` profile, then
+open <http://localhost:8098> (`DASHBOARD_PORT` moves it):
+
+```bash
+token=$(docker compose exec -T economics-api node --input-type=module -e \
+  "const m = await import('/app/dist/api/middleware/auth.js'); console.log(m.generateToken('dashboard', 'viewer'))")
+sed -i.bak "s/^ECONOMICS_DASHBOARD_TOKEN=.*/ECONOMICS_DASHBOARD_TOKEN=$token/" .env && rm .env.bak
+docker compose --profile dashboard up -d --build --wait
+```
+
+The token lasts one hour (see [docs/INSTALL.md](docs/INSTALL.md#dashboard-image) for a longer-lived one).
+
+Ports follow the suite's shared table:
+[bulletproof-marketplace/PORTS.md](https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md)
+(agent-economics owns 8097 for the API and 8098 for the dashboard).
+
+### From source (bring your own Postgres and Redis)
+
 ```bash
 npm install
 cp .env.example .env          # then edit: DATABASE_URL, REDIS_URL, ECONOMICS_JWT_SECRET
@@ -51,8 +87,8 @@ The app reads only its process environment; it never opens `.env` itself.
 already exported in your shell. With Docker, pass `--env-file .env` to
 `docker run` (see [docs/INSTALL.md](docs/INSTALL.md)).
 
-Or via Docker (`Dockerfile` included). Postgres and Redis are required — see
-`.env.example` for connection strings and `migrations/` for the schema.
+Postgres and Redis are required on this path — see `.env.example` for the
+connection strings and `migrations/` for the schema.
 
 ## Configuration
 

@@ -1,0 +1,94 @@
+# Standalone stack for bulletproof-agent-economics: its own Postgres and Redis (Valkey),
+# the SQL migrations as a one-shot job, the API, and (profile "dashboard") the dashboard.
+#
+#   cp .env.example .env        # then set ECONOMICS_DB_PASSWORD and ECONOMICS_JWT_SECRET (README)
+#   docker compose up -d --build --wait
+#   curl -s http://127.0.0.1:8097/economics/health
+#
+# Postgres and Redis are reachable only on this stack's network; nothing but the API (and the
+# dashboard) is published, and only on 127.0.0.1. Host ports: ECONOMICS_PORT (default 8097) and
+# DASHBOARD_PORT (default 8098), read from .env. The suite port table:
+# https://github.com/BulletproofSoftwareAI/bulletproof-marketplace/blob/main/PORTS.md
+
+x-economics-env: &economics-env
+  # These override the localhost URLs in .env: inside the stack the stores are "postgres" and "redis".
+  DATABASE_URL: postgresql://economics:${ECONOMICS_DB_PASSWORD:?set ECONOMICS_DB_PASSWORD in .env (see README)}@postgres:5432/agent_economics
+  REDIS_URL: redis://redis:6379
+  ECONOMICS_PORT: "8097"
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.6-pg16-trixie@sha256:c8483555ce48101872f888c1df8a895ff689d6c7c7a5f7ac266475f9dfe89e0b
+    environment:
+      POSTGRES_USER: economics
+      POSTGRES_DB: agent_economics
+      POSTGRES_PASSWORD: ${ECONOMICS_DB_PASSWORD:?set ECONOMICS_DB_PASSWORD in .env (see README)}
+    volumes:
+      - economics-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U economics -d agent_economics"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: valkey/valkey:8.1.10-alpine3.24@sha256:081c2f5cb575efc901aa80ff9cdbd1ec6a301682fd35e1ebb4b0990a4a4a8507
+    volumes:
+      - economics-redis:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  migrations:
+    build:
+      context: .
+      target: migrations
+    env_file: .env
+    environment: *economics-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # The service is named economics-api because the dashboard's nginx proxies to that host name.
+  economics-api:
+    build:
+      context: .
+      target: api
+    env_file: .env
+    environment: *economics-env
+    depends_on:
+      migrations:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ECONOMICS_PORT:-8097}:8097"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8097/economics/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  dashboard:
+    profiles: ["dashboard"]
+    build:
+      context: src/dashboard
+    environment:
+      # A viewer token minted with ECONOMICS_JWT_SECRET (README, "Dashboard").
+      ECONOMICS_DASHBOARD_TOKEN: ${ECONOMICS_DASHBOARD_TOKEN:-}
+    depends_on:
+      economics-api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8098}:8080"
+    restart: unless-stopped
+
+volumes:
+  economics-pgdata:
+  economics-redis:
