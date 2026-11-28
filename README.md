@@ -4,7 +4,7 @@
 
 ![bulletproof-agent-economics — overview](docs/media/infographic.png)
 
-*Generated overview from an earlier description. The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
+*Overview of 1.1.6 as shipped in Bulletproof suite v1.0.0 (2026-11-28). The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
 
 `bulletproof-agent-economics` tracks what your agents cost, reports spend against
 monthly project budgets, recommends the most cost-effective model tier for a task,
@@ -142,10 +142,8 @@ npx vitest run       # tests
 
 Generated overview media (NotebookLM) lives in [`media/`](media/): a slide deck,
 an explainer video, and a briefing document. The overview infographic is in
-[`docs/media/`](docs/media/). The deck, the video and the infographic predate the
-1.1.1 documentation corrections and still show alert delivery, budget
-enforcement and ROI, which the service does not implement; the briefing
-document and `docs/` are current.
+[`docs/media/`](docs/media/). The set describes 1.1.6 as shipped in Bulletproof
+suite v1.0.0 (2026-11-28).
 
 ## License
 
