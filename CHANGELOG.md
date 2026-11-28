@@ -4,7 +4,23 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
-## Unreleased
+## 1.1.7 — 2026-11-28
+
+A standalone compose install and dev-only dependency updates. No runtime dependency changed.
+
+### Added
+- **`compose.yaml`: the standalone install** (#42). It starts Postgres (pgvector pg16) and
+  Redis (Valkey), both pinned by digest and kept on the stack's network, runs the
+  `migrations` target once, then the API on `127.0.0.1:${ECONOMICS_PORT:-8097}` and, under the
+  `dashboard` profile, the dashboard on `127.0.0.1:${DASHBOARD_PORT:-8098}`. No
+  `container_name`, so it runs next to other stacks. `.env.example` gains
+  `ECONOMICS_DB_PASSWORD` and `ECONOMICS_DASHBOARD_TOKEN` (empty). The README links the
+  suite's shared port table.
+
+### Changed
+- `tsx` 4.21.0 → 4.23.15 (dev-only, #28).
+- README: the repository is public and the suite's v1.0.0 is published (#43); the NotebookLM
+  media set is regenerated for the suite's v1.0.0 (#44).
 
 ### Security
 - **`vitest` 3.2.7 → 4.1.12 at the root** (dev-only), with the `@vitest/*` packages; tinypool
