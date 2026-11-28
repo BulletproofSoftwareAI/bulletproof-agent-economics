@@ -66,7 +66,7 @@ spool behaviour and troubleshooting: [audit-forwarder.md](audit-forwarder.md).
 | `GOVERNANCE_AUDIT_INGEST_URL` | `http://localhost:8127/v1/audit/events` | Receiver endpoint (E-2). |
 | `GOVERNANCE_AUDIT_INGEST_KEY_ID` | `economics-api` | `X-Audit-Key-Id` header. |
 | `GOVERNANCE_AUDIT_INGEST_HMAC_SECRET` | *(empty)* | Shared HMAC secret. Empty = events stay in the spool. Keep it in your secret store. |
-| `AUDIT_SPOOL_DIR` | `/var/lib/economics-audit/spool` | At-least-once spool (a named volume in Docker). |
+| `AUDIT_SPOOL_DIR` | `/var/lib/economics-audit/spool` | At-least-once spool. The shipped `compose.yaml` mounts no volume here, so the spool is lost when the container is recreated; mount one to keep it ([audit-forwarder.md](audit-forwarder.md#storage-the-spool-directory)). |
 | `GOVERNANCE_AUDIT_INGEST_TIMEOUT_MS` | `2000` | Per-request timeout. |
 | `AUDIT_REPLAY_INTERVAL_MS` | `15000` | Spool replay base interval. |
 
@@ -250,8 +250,9 @@ it automatically.
 - Error responses hide internal detail when `NODE_ENV=production`.
 - Both container images run as **non-root** (`node` for API/migrations,
   `nginx`/UID 101 for the dashboard).
-- Container images for 1.1.0 (Trivy, 2026-10-29): **0 critical / 0 high** in
-  the api, migrations and dashboard images, nothing accepted. See
+- Container images for 1.1.7 (Trivy, 2026-11-28, linux/amd64 and linux/arm64):
+  **0 critical / 0 high** in the api, migrations and dashboard images, nothing
+  accepted. See
   [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPTED-RISK.md).
 - Source-code scan (Code Hardener, 2026-07-24, 1.0.x tree; not re-run for
   1.1.0): 0 critical / 0 high, no secrets detected. See

@@ -1,6 +1,6 @@
 # Audit Event Forwarder
 
-The audit forwarder sends economics audit events (cost, budget, anomaly, routing) to a governance audit-ingest receiver (a separate service, for example the receiver shipped with the Bulletproof governance plugin). Events are buffered in-memory and spooled to a Docker named volume for reliability across restarts.
+The audit forwarder sends economics audit events (cost, budget, anomaly, routing) to a governance audit-ingest receiver (a separate service, for example the receiver shipped with the Bulletproof governance plugin). Events are buffered in memory and spooled to disk for at-least-once delivery; mount a volume at the spool directory to keep the spool when the container is recreated (see [Storage](#storage-the-spool-directory)).
 
 **The forwarder is OFF by default.** Set `AUDIT_FORWARDER_ENABLED=true` to turn it on. While it is off, the API creates no spool directory, starts no timers and makes no network requests, and `GET /economics/health` reports `audit_forwarder: {"enabled": false, "reason": "disabled (...)"}`.
 
@@ -12,7 +12,7 @@ The audit forwarder sends economics audit events (cost, budget, anomaly, routing
 | `GOVERNANCE_AUDIT_INGEST_URL` | `http://localhost:8127/v1/audit/events` | Receiver endpoint URL. From a container, point it at the host, e.g. `http://host.docker.internal:8127/v1/audit/events` with `extra_hosts: ["host.docker.internal:host-gateway"]`. |
 | `GOVERNANCE_AUDIT_INGEST_HMAC_SECRET` | (empty) | Shared HMAC key for signing requests |
 | `GOVERNANCE_AUDIT_INGEST_KEY_ID` | `economics-api` | Producer identity (sent in `X-Audit-Key-Id` header) |
-| `AUDIT_SPOOL_DIR` | `/var/lib/economics-audit/spool` | Spool directory (persisted to named volume) |
+| `AUDIT_SPOOL_DIR` | `/var/lib/economics-audit/spool` | Spool directory (in the container's filesystem unless you mount a volume there; see [Storage](#storage-the-spool-directory)) |
 | `GOVERNANCE_AUDIT_INGEST_TIMEOUT_MS` | `2000` | HTTP request timeout (milliseconds) |
 | `AUDIT_REPLAY_INTERVAL_MS` | `15000` | Spool replay base interval (milliseconds) |
 
@@ -103,19 +103,36 @@ GET http://127.0.0.1:8097/economics/health
 - **`enabled`:** true if the forwarder is switched on AND both an ingest secret and endpoint URL are configured.
 - **`key_id`:** The producer identity (`economics-api`).
 - **`pending_buffer`:** Events in the in-memory buffer waiting to flush.
-- **`spool_files`:** Count of queued batches on the named volume.
+- **`spool_files`:** Count of queued batches in the spool directory.
 - **`spool_bytes`:** Total bytes of all spool files.
 - **`rejected_files`:** Count of permanently rejected batches in `rejected/`.
 - **`last_success_at`:** Timestamp of the last successful POST (full chunk acknowledged).
 - **`last_error`:** Last error. Possible values: `rate_limited`, `timeout`, `network: <details>`, `http_<status>`, `bad_response`, `incomplete_response`.
 - **`last_error_at`:** When the error occurred.
 
-## Storage: Named Volume `economics-audit-spool`
+## Storage: the spool directory
 
-Persists across container restarts:
+The spool is `AUDIT_SPOOL_DIR` (default `/var/lib/economics-audit/spool`). The image creates
+that directory, owned by `node`, but declares no volume, and the shipped `compose.yaml` mounts
+none: the spool is in the container's own filesystem. It survives a restart of the same
+container (`docker compose restart`) but is lost when the container is recreated (an image
+rebuild, `docker compose up --build`, `docker compose down`). To keep it across those, mount a
+named volume at the spool path, for example in a `compose.override.yaml`:
+
+```yaml
+services:
+  economics-api:
+    volumes:
+      - economics-audit-spool:/var/lib/economics-audit/spool
+volumes:
+  economics-audit-spool:
+```
+
+A fresh named volume takes the directory's `node` ownership, so the API can write to it.
+The layout:
 
 ```
-economics-audit-spool/
+/var/lib/economics-audit/spool/
 ├── spool-<ms>-<hex>.jsonl      # Pending POST batches (oldest first)
 ├── spool-<ms>-<hex>.jsonl
 ├── rejected/
@@ -187,13 +204,17 @@ Retry is per event: after a partial result only the unacknowledged events are ke
 
 ## Monitoring Spool Depth
 
+These commands are for the `compose.yaml` stack, run from the repository directory. For a
+container started with `docker run --name economics-api` ([INSTALL.md](INSTALL.md)), replace
+`docker compose exec` with `docker exec`.
+
 ```bash
 # Check pending queues
-docker exec economics-api ls -lh /var/lib/economics-audit/spool/
-docker exec economics-api du -sh /var/lib/economics-audit/spool/
+docker compose exec economics-api ls -lh /var/lib/economics-audit/spool/
+docker compose exec economics-api du -sh /var/lib/economics-audit/spool/
 
 # Check rejected batches
-docker exec economics-api ls -l /var/lib/economics-audit/spool/rejected/ 2>/dev/null || echo "No rejections"
+docker compose exec economics-api ls -l /var/lib/economics-audit/spool/rejected/ 2>/dev/null || echo "No rejections"
 
 # Health check
 curl -s http://127.0.0.1:8097/economics/health | jq .audit_forwarder   # from the host; port 8097 is published to loopback
@@ -206,7 +227,7 @@ curl -s http://127.0.0.1:8097/economics/health | jq .audit_forwarder   # from th
 If the status has `"reason": "disabled (...)"`, the forwarder is switched off: set `AUDIT_FORWARDER_ENABLED=true` and restart. Otherwise:
 ```bash
 # Check if secret and URL are both configured
-docker exec economics-api sh -c 'printf "secret_set: %d url_set: %d\n" "$([ -n "$GOVERNANCE_AUDIT_INGEST_HMAC_SECRET" ] && echo 1 || echo 0)" "$([ -n "$GOVERNANCE_AUDIT_INGEST_URL" ] && echo 1 || echo 0)"'
+docker compose exec economics-api sh -c 'printf "secret_set: %d url_set: %d\n" "$([ -n "$GOVERNANCE_AUDIT_INGEST_HMAC_SECRET" ] && echo 1 || echo 0)" "$([ -n "$GOVERNANCE_AUDIT_INGEST_URL" ] && echo 1 || echo 0)"'
 
 # Both must be non-empty. If either is empty, set in compose .env or vault and restart.
 ```
@@ -225,7 +246,7 @@ curl http://127.0.0.1:8127/v1/audit/health  # check receiver status
 **Rejected files accumulating:**
 ```bash
 # Check the reason
-docker exec economics-api tail /var/lib/economics-audit/spool/rejected/rejected-*.jsonl
+docker compose exec economics-api sh -c 'tail /var/lib/economics-audit/spool/rejected/rejected-*.jsonl'
 
 # Common: events older than receiver's max age (default 7 days)
 # Fix: reduce the age of events being emitted, or increase GOVERNANCE_AUDIT_INGEST_MAX_AGE_SEC
