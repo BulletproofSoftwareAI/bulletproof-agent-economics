@@ -2,7 +2,7 @@
 # the SQL migrations as a one-shot job, the API, and (profile "dashboard") the dashboard.
 #
 #   cp .env.example .env        # then set ECONOMICS_DB_PASSWORD and ECONOMICS_JWT_SECRET (README)
-#   docker compose up -d --build --wait
+#   docker compose up -d --wait   # pulls the release images pinned below
 #   curl -s http://127.0.0.1:8097/economics/health
 #
 # Postgres and Redis are reachable only on this stack's network; nothing but the API (and the
@@ -44,9 +44,8 @@ services:
     restart: unless-stopped
 
   migrations:
-    build:
-      context: .
-      target: migrations
+    # The published release image, pinned by digest (built from this repo's release tag).
+    image: ghcr.io/bulletproofsoftware-ai/bulletproof-agent-economics-migrations:1.1.7@sha256:2a7b77fec78183d0ae9b71f156415dbba6dd1f521b57e9f372f435e67971cf14
     env_file: .env
     environment: *economics-env
     depends_on:
@@ -56,9 +55,8 @@ services:
 
   # The service is named economics-api because the dashboard's nginx proxies to that host name.
   economics-api:
-    build:
-      context: .
-      target: api
+    # The published release image, pinned by digest (built from this repo's release tag).
+    image: ghcr.io/bulletproofsoftware-ai/bulletproof-agent-economics-api:1.1.7@sha256:6b93ce077afe4b6a23860afebad64180d989f9217d1889570cabb3d105de7f8d
     env_file: .env
     environment: *economics-env
     depends_on:
@@ -77,8 +75,8 @@ services:
 
   dashboard:
     profiles: ["dashboard"]
-    build:
-      context: src/dashboard
+    # The published release image, pinned by digest (built from this repo's release tag).
+    image: ghcr.io/bulletproofsoftware-ai/bulletproof-agent-economics-dashboard:1.1.7@sha256:f834a5ca388fa174bebd87f1cf11c904dccec2e4f6e3b40f90234003ca4592a8
     environment:
       # A viewer token minted with ECONOMICS_JWT_SECRET (README, "Dashboard").
       ECONOMICS_DASHBOARD_TOKEN: ${ECONOMICS_DASHBOARD_TOKEN:-}

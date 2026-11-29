@@ -45,7 +45,7 @@ cd bulletproof-agent-economics
 cp .env.example .env
 sed -i.bak -e "s/^ECONOMICS_DB_PASSWORD=.*/ECONOMICS_DB_PASSWORD=$(openssl rand -hex 24)/" \
            -e "s/^ECONOMICS_JWT_SECRET=.*/ECONOMICS_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
-docker compose up -d --build --wait
+docker compose up -d --wait
 curl -s http://127.0.0.1:8097/economics/health
 # {"status":"ok","service":"agent-economics","version":"...",...}
 ```
@@ -62,7 +62,7 @@ open <http://localhost:8098> (`DASHBOARD_PORT` moves it):
 token=$(docker compose exec -T economics-api node --input-type=module -e \
   "const m = await import('/app/dist/api/middleware/auth.js'); console.log(m.generateToken('dashboard', 'viewer'))")
 sed -i.bak "s/^ECONOMICS_DASHBOARD_TOKEN=.*/ECONOMICS_DASHBOARD_TOKEN=$token/" .env && rm .env.bak
-docker compose --profile dashboard up -d --build --wait
+docker compose --profile dashboard up -d --wait
 ```
 
 The token lasts one hour (see [docs/INSTALL.md](docs/INSTALL.md#dashboard-image) for a longer-lived one).
@@ -109,8 +109,9 @@ Everything is env-driven — see [`.env.example`](.env.example):
 
 Releases are versioned (semver, `package.json` is the single version source)
 and listed in [CHANGELOG.md](CHANGELOG.md). To update: pull the new release,
-`npm ci && npm run build && npm run migrate` (or rebuild the images and run the
-`migrations` target), then restart. Migrations are idempotent and tracked.
+`npm ci && npm run build && npm run migrate`, then restart. With Docker Compose, pull the new
+release and run `docker compose up -d --wait`: `compose.yaml` pins that release's images and runs
+the `migrations` job before the API. Migrations are idempotent and tracked.
 
 Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
 and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),
