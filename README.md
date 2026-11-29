@@ -109,8 +109,9 @@ Everything is env-driven — see [`.env.example`](.env.example):
 
 Releases are versioned (semver, `package.json` is the single version source)
 and listed in [CHANGELOG.md](CHANGELOG.md). To update: pull the new release,
-`npm ci && npm run build && npm run migrate` (or rebuild the images and run the
-`migrations` target), then restart. Migrations are idempotent and tracked.
+`npm ci && npm run build && npm run migrate`, then restart. With Docker Compose, pull the new
+release and run `docker compose up -d --wait`: `compose.yaml` pins that release's images and runs
+the `migrations` job before the API. Migrations are idempotent and tracked.
 
 Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
 and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),

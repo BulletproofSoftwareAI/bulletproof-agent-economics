@@ -115,8 +115,8 @@ GET http://127.0.0.1:8097/economics/health
 The spool is `AUDIT_SPOOL_DIR` (default `/var/lib/economics-audit/spool`). The image creates
 that directory, owned by `node`, but declares no volume, and the shipped `compose.yaml` mounts
 none: the spool is in the container's own filesystem. It survives a restart of the same
-container (`docker compose restart`) but is lost when the container is recreated (an image
-rebuild, `docker compose up --build`, `docker compose down`). To keep it across those, mount a
+container (`docker compose restart`) but is lost when the container is recreated (a new
+release image, `docker compose up -d` after a pin change, `docker compose down`). To keep it across those, mount a
 named volume at the spool path, for example in a `compose.override.yaml`:
 
 ```yaml

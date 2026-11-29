@@ -2,7 +2,7 @@
 # the SQL migrations as a one-shot job, the API, and (profile "dashboard") the dashboard.
 #
 #   cp .env.example .env        # then set ECONOMICS_DB_PASSWORD and ECONOMICS_JWT_SECRET (README)
-#   docker compose up -d --build --wait
+#   docker compose up -d --wait   # pulls the release images pinned below
 #   curl -s http://127.0.0.1:8097/economics/health
 #
 # Postgres and Redis are reachable only on this stack's network; nothing but the API (and the
