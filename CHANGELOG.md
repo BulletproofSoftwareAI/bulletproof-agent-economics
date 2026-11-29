@@ -4,6 +4,24 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
+## Unreleased
+
+### Security
+- **The API listens on loopback by default** (Code Hardener closure item 5, operator ruling
+  "Loopback + TLS docs", 2026-11-29). The API and its WebSocket are clear text and every client
+  sends a bearer token, but the server listened on all interfaces and the docs sent remote
+  clients to `ws://<host>:8097`. It now binds `127.0.0.1` unless the new `ECONOMICS_BIND_HOST`
+  names another address. The value must be an IP address or `localhost`, or the API refuses to
+  start. The startup log names the bound address, and a non-loopback address logs a clear-text
+  warning. The API image (`Dockerfile`) and `compose.yaml` set `ECONOMICS_BIND_HOST=0.0.0.0`
+  inside the container, so published ports keep working; compose still publishes on
+  `127.0.0.1` only, and `docs/INSTALL.md`'s `docker run` example now does too
+  (`-p 127.0.0.1:8097:8097`).
+- **Docs: TLS for remote clients.** `docs/ADMINISTRATOR.md` gains "Network exposure and TLS"
+  with Caddy and nginx reverse-proxy examples (`https://`, `wss://`). `docs/HOW-TO-USE.md` no
+  longer tells remote clients to use `ws://<host>:8097`. `README.md` and `.env.example` list
+  `ECONOMICS_BIND_HOST`.
+
 ## 1.1.7 — 2026-11-28
 
 A standalone compose install and dev-only dependency updates. No runtime dependency changed.

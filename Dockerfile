@@ -50,6 +50,12 @@ COPY --from=build --chown=node:node /app/migrations ./migrations
 # Production mode: the API refuses to start without a JWT secret, and
 # DATABASE_URL is required (no development fallbacks).
 ENV NODE_ENV=production
+# Outside a container the API listens on loopback only. Inside one, loopback
+# would make a published port unreachable, so the image listens on every
+# container interface and leaves exposure to the port mapping: publish it on
+# the host's loopback (`-p 127.0.0.1:8097:8097`, as compose.yaml does) and put
+# a TLS reverse proxy in front for remote clients (docs/ADMINISTRATOR.md).
+ENV ECONOMICS_BIND_HOST=0.0.0.0
 # Audit-forwarder spool (used only when AUDIT_FORWARDER_ENABLED=true). Created
 # node-owned so a fresh named volume mounted here inherits writable ownership.
 RUN mkdir -p /var/lib/economics-audit/spool && chown -R node:node /var/lib/economics-audit

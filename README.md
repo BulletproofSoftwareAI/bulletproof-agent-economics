@@ -99,6 +99,7 @@ Everything is env-driven — see [`.env.example`](.env.example):
 | `DATABASE_URL` | Postgres connection |
 | `REDIS_URL` | Redis connection |
 | `ECONOMICS_PORT` | API port (default 8097) |
+| `ECONOMICS_BIND_HOST` | Listen address, default `127.0.0.1` (loopback only; the Docker image and `compose.yaml` set `0.0.0.0` inside the container). The API has no TLS: remote clients go through a TLS reverse proxy ([docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#network-exposure-and-tls)) |
 | `DASHBOARD_PORT` | Dashboard dev-server port, used only to build the allowed browser origin for CORS and the WebSocket upgrade (the Docker dashboard image listens on 8080) |
 | `ECONOMICS_JWT_SECRET` | JWT signing secret. Without it the API fails closed (and refuses to start with `NODE_ENV=production`) |
 | `ECONOMICS_AUTH_DEV_BYPASS` | Development only: run without a secret (ignored in production) |

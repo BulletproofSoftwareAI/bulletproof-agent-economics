@@ -162,7 +162,12 @@ decision; budget checks are reported over the WebSocket only.
 
 ## WebSocket stream
 
-Connect to `ws://<host>:8097/economics/stream`. **Auth is via the
+On the API's own host, connect to `ws://127.0.0.1:8097/economics/stream`. The
+API listens on loopback only by default and has no TLS of its own, so a
+**remote client connects through a TLS reverse proxy** at
+`wss://<proxy-host>/economics/stream`, never to `ws://<host>:8097`; see
+[ADMINISTRATOR.md, Network exposure and TLS](ADMINISTRATOR.md#network-exposure-and-tls)
+for Caddy and nginx examples. **Auth is via the
 `Authorization: Bearer <token>` header on the upgrade request** (not a query
 string), so the token never lands in access logs. On connect you receive a
 `connected` message.

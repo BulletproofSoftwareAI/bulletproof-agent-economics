@@ -12,6 +12,7 @@ Everything is env-driven. Full reference: [`.env.example`](../.env.example) and
 | `DATABASE_URL` | `postgresql://localhost:5432/agent_economics` (no credentials; supply `PGUSER`/`PGPASSWORD` or a full URL) | Authoritative cost ledger. **Required when `NODE_ENV=production`** (no fallback). |
 | `REDIS_URL` | `redis://localhost:6379` | Live counters + pub/sub. |
 | `ECONOMICS_PORT` | `8097` | API + WebSocket port. |
+| `ECONOMICS_BIND_HOST` | `127.0.0.1` | Listen address: an IP address or `localhost`; anything else stops the API at startup. Loopback only by default. Any other address logs a clear-text warning at startup. The Docker image and `compose.yaml` set `0.0.0.0` inside the container. See [Network exposure and TLS](#network-exposure-and-tls). |
 | `DASHBOARD_PORT` | `8098` | Dashboard dev-server port; used only to build the allowed browser origin for CORS and the WebSocket upgrade. The Docker dashboard image listens on 8080. |
 | `ECONOMICS_PRICING_FILE` | *(empty)* | Optional JSON pricing table. See [PRICING.md](PRICING.md). |
 | `RATE_LIMIT_PER_MINUTE` | `120` | Per-client-IP request limit on every request except `POST /economics/events`: all `/economics/*` routes and unknown paths share one bucket per address, counted before any body is parsed. On `POST /economics/events` the same number limits **refused** requests (401/403) per client IP; requests with a valid admin token are not counted or blocked by it. |
@@ -51,6 +52,72 @@ reverse proxy all clients share the proxy's address for the per-IP limit, and a
 client that sends `X-Forwarded-For` or `Forwarded` makes express-rate-limit log
 `ERR_ERL_UNEXPECTED_X_FORWARDED_FOR` / `ERR_ERL_FORWARDED_HEADER` warnings
 (the request is still served and limited by its socket address).
+
+### Network exposure and TLS
+
+The API and its WebSocket speak plain HTTP and `ws://`; the server has no TLS of
+its own. Every client sends a bearer token, so the API **listens on loopback
+only by default** (`ECONOMICS_BIND_HOST=127.0.0.1`): only clients on the same
+host can reach it, at `http://127.0.0.1:8097` and
+`ws://127.0.0.1:8097/economics/stream`.
+
+- **Docker / compose.** Loopback inside a container would make a published port
+  unreachable, so the API image sets `ECONOMICS_BIND_HOST=0.0.0.0` and
+  `compose.yaml` sets it too. Exposure is decided by the port mapping:
+  `compose.yaml` publishes `127.0.0.1:8097:8097`, so the port is still reachable
+  from the host's loopback only. Publish it the same way with `docker run`
+  (`-p 127.0.0.1:8097:8097`).
+- **Another address.** `ECONOMICS_BIND_HOST=0.0.0.0` (or `::`, or one interface's
+  address) listens on the network. The startup log names the bound address, and
+  any non-loopback address also logs
+  `[server] WARNING: listening on non-loopback address … without TLS`. A value
+  that is not an IP address or `localhost` stops the API at startup with
+  `Invalid ECONOMICS_BIND_HOST`.
+
+**Remote clients: put a TLS reverse proxy in front.** Keep the API on loopback
+and let a proxy on the same host take `https://` and `wss://` from the network
+and forward them to `127.0.0.1:8097`. Remote clients then use
+`https://economics.example.com/economics/...` and
+`wss://economics.example.com/economics/stream`, and never `ws://<host>:8097`.
+Both proxies below pass the WebSocket upgrade, which carries the
+`Authorization: Bearer` header.
+
+Caddy (gets and renews a certificate for the name by itself; WebSocket
+upgrades are proxied without extra settings):
+
+```caddyfile
+economics.example.com {
+	reverse_proxy 127.0.0.1:8097
+}
+```
+
+nginx (bring your own certificate):
+
+```nginx
+map $http_upgrade $connection_upgrade { default upgrade; "" close; }
+
+server {
+  listen 443 ssl;
+  server_name economics.example.com;
+  ssl_certificate     /etc/ssl/economics/fullchain.pem;
+  ssl_certificate_key /etc/ssl/economics/privkey.pem;
+
+  location /economics/ {
+    proxy_pass http://127.0.0.1:8097;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+    proxy_read_timeout 86400s;   # the stream stays open
+  }
+}
+```
+
+Behind a proxy every client shares the proxy's address for the per-IP rate
+limits (see the rate-limit notes above). The proxy changes nothing about the
+WebSocket `Origin` check: a browser page must still come from an allowed origin
+(`http://localhost:<DASHBOARD_PORT>` or `http://localhost:3000`), and
+non-browser clients, which send no `Origin`, are unaffected.
 
 ### Governance audit forwarder (optional, off by default)
 

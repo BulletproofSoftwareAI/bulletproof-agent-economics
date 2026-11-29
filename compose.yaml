@@ -15,6 +15,9 @@ x-economics-env: &economics-env
   DATABASE_URL: postgresql://economics:${ECONOMICS_DB_PASSWORD:?set ECONOMICS_DB_PASSWORD in .env (see README)}@postgres:5432/agent_economics
   REDIS_URL: redis://redis:6379
   ECONOMICS_PORT: "8097"
+  # Listen on every container interface, so the port mapping below can reach the API; the host
+  # side of that mapping is 127.0.0.1 only. Outside a container the default is loopback.
+  ECONOMICS_BIND_HOST: "0.0.0.0"
 
 services:
   postgres:
