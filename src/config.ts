@@ -2,6 +2,8 @@
 // src/config.ts — Environment configuration with safe defaults
 // =============================================================================
 
+import { BlockList, isIP } from 'node:net';
+
 function env(key: string, fallback?: string): string {
   const value = process.env[key];
   if (value !== undefined && value !== '') return value;
@@ -23,6 +25,28 @@ function envFloat(key: string, fallback: number): number {
   const parsed = parseFloat(raw);
   if (Number.isNaN(parsed)) throw new Error(`Invalid number for ${key}: ${raw}`);
   return parsed;
+}
+
+// Listen address: an IP literal (IPv4 or IPv6) or `localhost`. Anything else
+// (a host name, an interface name, a typo) fails at startup rather than
+// binding somewhere unexpected.
+function envBindHost(key: string, fallback: string): string {
+  const raw = process.env[key];
+  if (raw === undefined || raw === '') return fallback;
+  if (raw === 'localhost' || isIP(raw) !== 0) return raw;
+  throw new Error(`Invalid ${key}: ${raw} (expected an IP address or "localhost")`);
+}
+
+const loopback = new BlockList();
+loopback.addSubnet('127.0.0.0', 8, 'ipv4');
+loopback.addAddress('::1', 'ipv6');
+
+/** True when `host` (a value accepted by ECONOMICS_BIND_HOST) is a loopback address. */
+export function isLoopbackHost(host: string): boolean {
+  if (host === 'localhost') return true;
+  const family = isIP(host);
+  if (family === 0) return false;
+  return loopback.check(host, family === 6 ? 'ipv6' : 'ipv4');
 }
 
 export const config = {
@@ -75,6 +99,12 @@ export const config = {
 
   // Server
   port: envInt('ECONOMICS_PORT', 8097),
+  // Address the API and its WebSocket listen on. Loopback by default: the
+  // server speaks clear text, so a remote client's bearer token must reach it
+  // through a TLS reverse proxy (docs/ADMINISTRATOR.md, "Network exposure and
+  // TLS"). The container image sets 0.0.0.0, and compose.yaml publishes the
+  // port on the host's 127.0.0.1 only.
+  bindHost: envBindHost('ECONOMICS_BIND_HOST', '127.0.0.1'),
   jwtSecret: env('ECONOMICS_JWT_SECRET', ''),
   // Development-only escape hatch for running without a JWT secret. Ignored
   // when NODE_ENV=production. Without it, a missing secret fails closed.

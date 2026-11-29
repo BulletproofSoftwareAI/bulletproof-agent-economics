@@ -34,10 +34,15 @@ run the same code but see only variables already exported in your shell.
 On start you should see:
 
 ```
-[server] Agent Economics API listening on port 8097
-[server] WebSocket at ws://localhost:8097/economics/stream
-[server] Health check: http://localhost:8097/economics/health
+[server] Agent Economics API listening on 127.0.0.1:8097
+[server] WebSocket at ws://127.0.0.1:8097/economics/stream
+[server] Health check: http://127.0.0.1:8097/economics/health
 ```
+
+The API listens on loopback only unless `ECONOMICS_BIND_HOST` names another
+address. It has no TLS of its own: remote clients reach it through a TLS reverse
+proxy (`https://`, `wss://`); see
+[ADMINISTRATOR.md, Network exposure and TLS](ADMINISTRATOR.md#network-exposure-and-tls).
 
 Verify:
 
@@ -86,8 +91,13 @@ docker build --target migrations -t agent-economics-migrate .
 docker run --rm --env-file .env agent-economics-migrate
 
 docker build --target api -t agent-economics-api .
-docker run --rm --env-file .env -p 8097:8097 agent-economics-api
+docker run --rm --env-file .env -p 127.0.0.1:8097:8097 agent-economics-api
 ```
+
+The image sets `ECONOMICS_BIND_HOST=0.0.0.0`, so the API listens on every
+container interface and the `-p` mapping decides who can reach it. Publish it on
+the host's loopback, as above; a plain `-p 8097:8097` would serve clear-text
+bearer tokens on every host interface.
 
 ### Dashboard image
 

@@ -8,7 +8,8 @@ import cors from 'cors';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import { createServer } from 'node:http';
-import { config } from '../config.js';
+import { isIP } from 'node:net';
+import { config, isLoopbackHost } from '../config.js';
 
 // Route imports
 import healthRouter, { setAuditStatusProvider } from './routes/health.js';
@@ -282,12 +283,38 @@ export async function startServer(): Promise<void> {
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
 
-  // Start listening
-  server.listen(config.port, () => {
-    console.log(`[server] Agent Economics API listening on port ${config.port}`);
-    console.log(`[server] WebSocket at ws://localhost:${config.port}/economics/stream`);
-    console.log(`[server] Health check: http://localhost:${config.port}/economics/health`);
+  // Start listening (loopback unless ECONOMICS_BIND_HOST says otherwise)
+  warnIfExposedWithoutTls(config.bindHost);
+  server.listen(config.port, config.bindHost, () => {
+    // The address the socket actually bound (`localhost` resolved, port 0 assigned).
+    const bound = server.address();
+    const address =
+      bound !== null && typeof bound === 'object'
+        ? formatListenAddress(bound.address, bound.port)
+        : formatListenAddress(config.bindHost, config.port);
+    console.log(`[server] Agent Economics API listening on ${address}`);
+    console.log(`[server] WebSocket at ws://${address}/economics/stream`);
+    console.log(`[server] Health check: http://${address}/economics/health`);
   });
+}
+
+/** `host:port`, with an IPv6 literal in brackets. */
+export function formatListenAddress(host: string, port: number): string {
+  return isIP(host) === 6 ? `[${host}]:${port}` : `${host}:${port}`;
+}
+
+/**
+ * The server has no TLS of its own: on a non-loopback address the bearer
+ * tokens of HTTP and WebSocket clients cross the network in clear text unless
+ * a TLS reverse proxy is the only thing that reaches the port.
+ */
+export function warnIfExposedWithoutTls(host: string): void {
+  if (isLoopbackHost(host)) return;
+  console.warn(
+    `[server] WARNING: listening on non-loopback address ${host} without TLS; ` +
+      'bearer tokens cross the network in clear text. Put a TLS reverse proxy (wss://, https://) ' +
+      'in front, or publish the port on loopback only (docs/ADMINISTRATOR.md, "Network exposure and TLS").',
+  );
 }
 
 // Auto-start if run directly
