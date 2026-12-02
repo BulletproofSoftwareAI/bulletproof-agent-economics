@@ -31,6 +31,12 @@ All notable changes to this project are documented here. Versions follow
   longer tells remote clients to use `ws://<host>:8097`. `README.md` and `.env.example` list
   `ECONOMICS_BIND_HOST`.
 
+### CI
+- **Dependabot no longer holds `github/codeql-action/upload-sarif`.** The hold from #23
+  existed because `scorecard.yml`'s `analysis` job could not run while the repository was
+  private. Since #54 that job runs on `main` with upload-sarif v4.39.3 and passes, so
+  Dependabot bumps to the action are tested again.
+
 ## 1.1.7 — 2026-11-28
 
 A standalone compose install and dev-only dependency updates. No runtime dependency changed.
