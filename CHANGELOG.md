@@ -7,6 +7,15 @@ All notable changes to this project are documented here. Versions follow
 ## Unreleased
 
 ### Security
+- **Audit forwarder: untrusted data on both sides of the spool is constrained** (CodeQL
+  `js/http-to-file-access`, `js/file-access-to-http`). Identifier fields that come from API
+  requests (`agent_id`, `tool_name`, `task_id`, `target_agent_id`) are bounded to 256 characters
+  (a longer value keeps its first 128 characters plus its SHA-256) before they are spooled or
+  sent, and a receiver-supplied rejection reason is bounded to 200 characters before it is
+  written to `rejected/`. Spool replay no longer follows symlinks or reads a file larger than the
+  spool cap, validates every line against the E-2 event schema (a non-conforming line goes to
+  `rejected/` as `corrupt_spool_line`) and sends only the 10 wire keys. Delivery now requires an
+  `http://` or `https://` ingest URL. `docs/audit-forwarder.md` describes the checks.
 - **The API listens on loopback by default** (Code Hardener closure item 5, operator ruling
   "Loopback + TLS docs", 2026-11-29). The API and its WebSocket are clear text and every client
   sends a bearer token, but the server listened on all interfaces and the docs sent remote
