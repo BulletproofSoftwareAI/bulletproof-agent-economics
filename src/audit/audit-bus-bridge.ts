@@ -12,6 +12,14 @@
 // Permanent per-event rejections (for example `stale_event`, C-4) are kept in
 // `<spoolDir>/rejected/` for inspection and are never retried. A 429 (C-3)
 // holds all traffic to the receiver for at least the `Retry-After` period.
+//
+// Untrusted data on both sides of the spool is constrained: identifier fields
+// taken from API requests are length-bounded before they are spooled or sent,
+// a receiver-supplied rejection reason is length-bounded before it is written
+// to rejected/, and a spool file is forwarded only if it is a regular file
+// (never a symlink) within the spool cap whose every line passes the E-2 event
+// schema; only the 10 wire keys of a valid line are sent. Delivery requires an
+// http(s) ingest URL.
 // =============================================================================
 
 import { randomUUID, createHmac, createHash } from 'node:crypto';
@@ -24,10 +32,14 @@ import {
   unlinkSync,
   statSync,
   appendFileSync,
+  openSync,
+  fstatSync,
+  closeSync,
+  constants as fsConstants,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { config } from '../config.js';
-import type { EconomicsAuditEvent } from '../types.js';
+import { ECONOMICS_EVENT_TYPES, type EconomicsAuditEvent } from '../types.js';
 
 const LOG_PREFIX = '[audit-forwarder]';
 /** E-2: at most 200 events per request. */
@@ -39,6 +51,28 @@ const MAX_RETRY_AFTER_MS = 3_600_000;
 /** Longest raw line kept when a corrupt spool line is moved to rejected/. */
 const MAX_CORRUPT_LINE_CHARS = 4_096;
 const SPOOL_FILE_RE = /^spool-(\d+)-[0-9a-f]{6}\.jsonl$/;
+/** Longest identifier (agent_id, tool_name, task_id, target_agent_id) kept verbatim. */
+const MAX_ID_CHARS = 256;
+/** Characters of an over-long identifier kept in front of its SHA-256. */
+const ID_PREFIX_CHARS = 128;
+/** Longest receiver-supplied rejection reason written to rejected/. */
+const MAX_REASON_CHARS = 200;
+/** The E-2 top-level keys (C-8): a spooled line with any other key is not forwarded. */
+const WIRE_KEYS: ReadonlySet<string> = new Set([
+  'event_id',
+  'timestamp',
+  'audit_session_id',
+  'event_type',
+  'agent_id',
+  'tool_name',
+  'task_id',
+  'target_agent_id',
+  'detail',
+  'outcome',
+]);
+const WIRE_EVENT_TYPES: ReadonlySet<string> = new Set(Object.values(ECONOMICS_EVENT_TYPES));
+const WIRE_OUTCOMES: ReadonlySet<string> = new Set(['allow', 'deny', 'warn', 'error', 'info']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface AuditForwarderOptions {
   /** E-2 endpoint. Default `config.auditIngestUrl`. */
@@ -145,13 +179,76 @@ function parseRetryAfterMs(value: string | null): number | null {
   return Math.min(Math.max(at - Date.now(), 0), MAX_RETRY_AFTER_MS);
 }
 
-function isWireEvent(value: unknown): value is WireAuditEvent {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as { event_id?: unknown }).event_id === 'string' &&
-    typeof (value as { event_type?: unknown }).event_type === 'string'
-  );
+/** True for an absolute http: or https: URL, the only schemes the forwarder posts to. */
+function isHttpUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Bounds an identifier to MAX_ID_CHARS. A longer value keeps its first
+ * ID_PREFIX_CHARS characters (never splitting a surrogate pair) followed by the
+ * SHA-256 of the full value, so distinct long values stay distinguishable.
+ */
+function boundId(value: string): string {
+  if (value.length <= MAX_ID_CHARS) return value;
+  let prefix = value.slice(0, ID_PREFIX_CHARS);
+  const last = prefix.charCodeAt(prefix.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) prefix = prefix.slice(0, -1);
+  return `${prefix}...sha256:${createHash('sha256').update(value).digest('hex')}`;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** A nullable identifier from the spool: null stays null, a string is bounded, anything else is invalid. */
+function optionalId(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return typeof value === 'string' ? boundId(value) : undefined;
+}
+
+/**
+ * Validates one spooled line against the E-2 event schema and returns a fresh
+ * event holding only the 10 wire keys, or null if the line does not conform.
+ */
+function parseWireEvent(value: unknown): WireAuditEvent | null {
+  if (!isPlainObject(value)) return null;
+  const keys = Object.keys(value);
+  if (keys.length !== WIRE_KEYS.size || !keys.every((k) => WIRE_KEYS.has(k))) return null;
+  const v = value;
+  if (typeof v.event_id !== 'string' || !UUID_RE.test(v.event_id)) return null;
+  if (typeof v.timestamp !== 'string' || Number.isNaN(Date.parse(v.timestamp))) return null;
+  if (typeof v.audit_session_id !== 'string' || !UUID_RE.test(v.audit_session_id)) return null;
+  if (typeof v.event_type !== 'string' || !WIRE_EVENT_TYPES.has(v.event_type)) return null;
+  if (typeof v.agent_id !== 'string' || v.agent_id === '') return null;
+  if (typeof v.outcome !== 'string' || !WIRE_OUTCOMES.has(v.outcome)) return null;
+  const toolName = optionalId(v.tool_name);
+  const taskId = optionalId(v.task_id);
+  const targetAgentId = optionalId(v.target_agent_id);
+  if (toolName === undefined || taskId === undefined || targetAgentId === undefined) return null;
+  let detail: Record<string, unknown> | null = null;
+  if (v.detail !== null) {
+    if (!isPlainObject(v.detail)) return null;
+    if (Buffer.byteLength(JSON.stringify(v.detail)) > MAX_DETAIL_BYTES) return null;
+    detail = v.detail;
+  }
+  return {
+    event_id: v.event_id,
+    timestamp: v.timestamp,
+    audit_session_id: v.audit_session_id,
+    event_type: v.event_type,
+    agent_id: boundId(v.agent_id),
+    tool_name: toolName,
+    task_id: taskId,
+    target_agent_id: targetAgentId,
+    detail,
+    outcome: v.outcome,
+  };
 }
 
 export class AuditBusBridge {
@@ -198,9 +295,9 @@ export class AuditBusBridge {
     this.backoffMs = this.replayIntervalMs;
   }
 
-  /** Delivery is enabled only when both the endpoint and the secret are configured. */
+  /** Delivery is enabled only when both the secret and an http(s) endpoint are configured. */
   get enabled(): boolean {
-    return this.secret.length > 0 && this.ingestUrl.length > 0;
+    return this.secret.length > 0 && isHttpUrl(this.ingestUrl);
   }
 
   /** Creates the spool directories, starts the replay timer and logs the configuration. */
@@ -345,10 +442,10 @@ export class AuditBusBridge {
       timestamp: new Date().toISOString(),
       audit_session_id: this.sessionId,
       event_type: event.event_type,
-      agent_id: event.agent_id || 'economics-api',
-      tool_name: event.tool_name ?? null,
-      task_id: event.task_id ?? null,
-      target_agent_id: event.target_agent_id ?? null,
+      agent_id: boundId(event.agent_id || 'economics-api'),
+      tool_name: event.tool_name == null ? null : boundId(event.tool_name),
+      task_id: event.task_id == null ? null : boundId(event.task_id),
+      target_agent_id: event.target_agent_id == null ? null : boundId(event.target_agent_id),
       detail,
       outcome: event.outcome,
     };
@@ -492,7 +589,9 @@ export class AuditBusBridge {
       const r = byId.get(event.event_id);
       if (r && (r.status === 'inserted' || r.status === 'duplicate')) continue;
       if (r && r.status === 'rejected') {
-        rejected.push({ reason: typeof r.reason === 'string' && r.reason ? r.reason : 'rejected', event });
+        const reason =
+          typeof r.reason === 'string' && r.reason ? r.reason.slice(0, MAX_REASON_CHARS) : 'rejected';
+        rejected.push({ reason, event });
         continue;
       }
       failed.push(event);
@@ -642,22 +741,44 @@ export class AuditBusBridge {
     }
   }
 
-  /** Reads a spool file. Corrupt lines are moved to rejected/. Null if the file is gone. */
+  /**
+   * Reads a spool file. Lines that fail the event schema are moved to rejected/.
+   * Null if the file is gone, or is not a regular file within the spool cap
+   * (a symlink is never followed); such a file is left in place and not sent.
+   */
   private readSpoolFile(path: string): WireAuditEvent[] | null {
+    let fd: number;
+    try {
+      fd = openSync(path, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0));
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        console.error(`${LOG_PREFIX} spool file ${basename(path)} not read: ${errorMessage(err)}`);
+      }
+      return null;
+    }
     let text: string;
     try {
-      text = readFileSync(path, 'utf8');
+      const st = fstatSync(fd);
+      if (!st.isFile() || st.size > this.maxSpoolBytes) {
+        console.error(
+          `${LOG_PREFIX} spool file ${basename(path)} not read: not a regular file within the spool cap`,
+        );
+        return null;
+      }
+      text = readFileSync(fd, 'utf8');
     } catch {
       return null;
+    } finally {
+      closeSync(fd);
     }
     const events: WireAuditEvent[] = [];
     const corrupt: RejectedRecord[] = [];
     for (const line of text.split('\n')) {
       if (line.trim() === '') continue;
       try {
-        const parsed: unknown = JSON.parse(line);
-        if (isWireEvent(parsed)) {
-          events.push(parsed);
+        const event = parseWireEvent(JSON.parse(line));
+        if (event) {
+          events.push(event);
           continue;
         }
       } catch {

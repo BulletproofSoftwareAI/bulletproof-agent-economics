@@ -9,7 +9,7 @@ The audit forwarder sends economics audit events (cost, budget, anomaly, routing
 | Environment Variable | Default | Purpose |
 |---|---|---|
 | `AUDIT_FORWARDER_ENABLED` | `false` | Master switch. Everything below applies only when it is `true`. |
-| `GOVERNANCE_AUDIT_INGEST_URL` | `http://localhost:8127/v1/audit/events` | Receiver endpoint URL. From a container, point it at the host, e.g. `http://host.docker.internal:8127/v1/audit/events` with `extra_hosts: ["host.docker.internal:host-gateway"]`. |
+| `GOVERNANCE_AUDIT_INGEST_URL` | `http://localhost:8127/v1/audit/events` | Receiver endpoint URL; must be `http://` or `https://`, otherwise delivery stays disabled. From a container, point it at the host, e.g. `http://host.docker.internal:8127/v1/audit/events` with `extra_hosts: ["host.docker.internal:host-gateway"]`. |
 | `GOVERNANCE_AUDIT_INGEST_HMAC_SECRET` | (empty) | Shared HMAC key for signing requests |
 | `GOVERNANCE_AUDIT_INGEST_KEY_ID` | `economics-api` | Producer identity (sent in `X-Audit-Key-Id` header) |
 | `AUDIT_SPOOL_DIR` | `/var/lib/economics-audit/spool` | Spool directory (in the container's filesystem unless you mount a volume there; see [Storage](#storage-the-spool-directory)) |
@@ -27,6 +27,7 @@ Events flow through three stages:
 When `emit(event)` is called:
 - Event is buffered in memory
 - UUID `event_id` is generated and returned immediately
+- `agent_id`, `tool_name`, `task_id` and `target_agent_id` longer than 256 characters are replaced by their first 128 characters, `...sha256:` and the SHA-256 of the full value
 - Flush is scheduled 100 ms after the first unflushed event (`config.auditWriteBatchMs`, hardcoded in `src/config.ts`; no environment override)
 
 ### 2. Flush to Receiver or Spool
@@ -48,6 +49,8 @@ Spooled batches are written to `<spool>/spool-<epochms>-<6-hex-random>.jsonl` (a
 ### 3. Spool Replay
 
 On each replay tick the spool files are walked **oldest first** until the first file that does not fully resolve:
+- A spool file that is not a regular file (a symlink is never followed) or is larger than the spool cap is not read, sent or deleted; it is reported on stderr (`spool file <name> not read`)
+- Each line must match the event schema (exactly the 10 wire keys, UUID `event_id` and `audit_session_id`, parseable `timestamp`, an `economics.*` `event_type`, a known `outcome`, a JSON-object `detail` of at most 16,384 bytes); a line that does not is moved to `rejected/` as `corrupt_spool_line`, and only the 10 wire keys of a valid line are sent
 - Each file is posted in chunks of 200 events
 - Fully resolved (acknowledged or moved to `rejected/`): file deleted, next file
 - Partly resolved: the file is rewritten with only the still-unacknowledged events, the backoff doubles, and the walk stops
@@ -100,7 +103,7 @@ GET http://127.0.0.1:8097/economics/health
 
 **Fields:**
 
-- **`enabled`:** true if the forwarder is switched on AND both an ingest secret and endpoint URL are configured.
+- **`enabled`:** true if the forwarder is switched on AND both an ingest secret and an `http(s)` endpoint URL are configured.
 - **`key_id`:** The producer identity (`economics-api`).
 - **`pending_buffer`:** Events in the in-memory buffer waiting to flush.
 - **`spool_files`:** Count of queued batches in the spool directory.

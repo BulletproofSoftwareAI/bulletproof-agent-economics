@@ -8,14 +8,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  symlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -713,6 +717,162 @@ describe('AuditBusBridge (HTTP forwarder)', () => {
     await b.replaySpool();
     expect(stub.fn).toHaveBeenCalled();
     expect(spoolFiles(spoolDir)).toEqual([]);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Untrusted data on both sides of the spool
+  // ---------------------------------------------------------------------------
+  describe('untrusted data constraints', () => {
+    /** A spool line exactly as toWire() produces it. */
+    const wireLine = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+      event_id: randomUUID(),
+      timestamp: new Date().toISOString(),
+      audit_session_id: randomUUID(),
+      event_type: 'economics.cost_event',
+      agent_id: 'spooled-agent',
+      tool_name: null,
+      task_id: null,
+      target_agent_id: null,
+      detail: { cost_cents: 1 },
+      outcome: 'info',
+      ...overrides,
+    });
+
+    const writeSpoolLines = (lines: unknown[], name = 'spool-1-abcdef.jsonl'): string => {
+      mkdirSync(spoolDir, { recursive: true });
+      const path = join(spoolDir, name);
+      writeFileSync(path, lines.map((l) => (typeof l === 'string' ? l : JSON.stringify(l))).join('\n') + '\n');
+      return path;
+    };
+
+    it('bounds over-long request identifiers before they are sent or spooled', async () => {
+      const longAgent = 'a'.repeat(5_000);
+      const longTool = 't'.repeat(300);
+      const expected = (v: string) =>
+        `${v.slice(0, 128)}...sha256:${createHash('sha256').update(v).digest('hex')}`;
+
+      const stub = okStub();
+      const b = make({ fetchImpl: stub.fetchImpl });
+      b.emit(sampleEvent({ agent_id: longAgent, tool_name: longTool, task_id: 'short-task' }));
+      await b.flush();
+      const sent = stub.calls[0].events[0];
+      expect(sent.agent_id).toBe(expected(longAgent));
+      expect(sent.agent_id.length).toBeLessThanOrEqual(256);
+      expect(sent.tool_name).toBe(expected(longTool));
+      expect(sent.task_id).toBe('short-task');
+
+      const down = makeFetchStub(() => jsonResponse(503, { error: 'down' }));
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b2 = make({ fetchImpl: down.fetchImpl });
+      b2.emit(sampleEvent({ agent_id: longAgent }));
+      await b2.flush();
+      const [file] = spoolFiles(spoolDir);
+      const [spooled] = readJsonl<WireAuditEvent>(join(spoolDir, file));
+      expect(spooled.agent_id).toBe(expected(longAgent));
+      expect(readFileSync(join(spoolDir, file), 'utf8')).not.toContain(longAgent);
+    });
+
+    it('never splits a surrogate pair when bounding an identifier', async () => {
+      const stub = okStub();
+      const b = make({ fetchImpl: stub.fetchImpl });
+      b.emit(sampleEvent({ agent_id: 'a'.repeat(127) + '\u{1F600}'.repeat(200) }));
+      await b.flush();
+      const sent = stub.calls[0].events[0].agent_id;
+      expect(sent.startsWith('a'.repeat(127) + '...sha256:')).toBe(true);
+      expect(sent.isWellFormed()).toBe(true);
+    });
+
+    it('bounds a receiver-supplied rejection reason before it is written to rejected/', async () => {
+      const stub = makeFetchStub((events) =>
+        jsonResponse(200, e2Response(events, () => ({ status: 'rejected', reason: 'r'.repeat(10_000) }))),
+      );
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = make({ fetchImpl: stub.fetchImpl });
+      b.emit(sampleEvent());
+      await b.flush();
+      const rej = rejectedRecords(spoolDir);
+      expect(rej).toHaveLength(1);
+      expect(rej[0].reason).toBe('r'.repeat(200));
+    });
+
+    it('replays only spool lines that pass the event schema, and only their 10 wire keys', async () => {
+      const valid = wireLine();
+      const invalid = [
+        wireLine({ extra: 'not-a-wire-key' }),
+        wireLine({ event_id: 'not-a-uuid' }),
+        wireLine({ event_type: 'security.unrelated' }),
+        wireLine({ outcome: 'ok' }),
+        wireLine({ agent_id: 42 }),
+        wireLine({ detail: ['array'] }),
+        wireLine({ detail: { blob: 'x'.repeat(20_000) } }),
+        '["not","an","object"]',
+        'not json',
+      ];
+      writeSpoolLines([valid, ...invalid]);
+      const stub = okStub();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = make({ fetchImpl: stub.fetchImpl });
+
+      expect(await b.replaySpool()).toBe(1);
+      expect(stub.calls).toHaveLength(1);
+      expect(stub.calls[0].events).toEqual([valid]);
+      expect(stub.calls[0].body).not.toContain('not-a-wire-key');
+      const rej = rejectedRecords(spoolDir);
+      expect(rej).toHaveLength(invalid.length);
+      expect(new Set(rej.map((r) => r.reason))).toEqual(new Set(['corrupt_spool_line']));
+      expect(spoolFiles(spoolDir)).toEqual([]);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'does not follow a symlink in the spool directory (the target is never sent)',
+      async () => {
+        const outside = join(spoolDir, '..', 'outside.jsonl');
+        writeFileSync(outside, JSON.stringify(wireLine({ agent_id: 'from-outside' })) + '\n');
+        mkdirSync(spoolDir, { recursive: true });
+        const link = join(spoolDir, 'spool-1-abcdef.jsonl');
+        symlinkSync(outside, link);
+        const stub = okStub();
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const b = make({ fetchImpl: stub.fetchImpl });
+
+        expect(await b.replaySpool()).toBe(0);
+        expect(stub.fn).toHaveBeenCalledTimes(0);
+        expect(lstatSync(link).isSymbolicLink()).toBe(true);
+        expect(readFileSync(outside, 'utf8')).toContain('from-outside');
+        expect(err.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
+          '[audit-forwarder] spool file spool-1-abcdef.jsonl not read',
+        );
+      },
+    );
+
+    it('does not read a spool file larger than the spool cap', async () => {
+      const path = writeSpoolLines([wireLine({ detail: { pad: 'x'.repeat(2_000) } })]);
+      const stub = okStub();
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const b = make({ fetchImpl: stub.fetchImpl, maxSpoolBytes: 1_024 });
+
+      expect(await b.replaySpool()).toBe(0);
+      expect(stub.fn).toHaveBeenCalledTimes(0);
+      expect(existsSync(path)).toBe(true);
+      expect(err.mock.calls.map((c) => String(c[0])).join('\n')).toContain(
+        'not a regular file within the spool cap',
+      );
+    });
+
+    it('delivers only to an http(s) ingest URL', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      for (const ingestUrl of ['file:///etc/passwd', 'ftp://127.0.0.1/audit', 'not a url', '']) {
+        const stub = okStub();
+        const b = make({ ingestUrl, fetchImpl: stub.fetchImpl });
+        expect(b.enabled).toBe(false);
+        b.emit(sampleEvent());
+        await b.flush();
+        expect(await b.replaySpool()).toBe(0);
+        expect(stub.fn).toHaveBeenCalledTimes(0);
+        b.close();
+      }
+      expect(make({ ingestUrl: 'https://audit.example.test/v1/audit/events' }).enabled).toBe(true);
+    });
   });
 
   // ---------------------------------------------------------------------------
