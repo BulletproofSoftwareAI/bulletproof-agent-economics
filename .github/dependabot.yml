@@ -4,6 +4,12 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    ignore:
+      # @types/node follows the oldest Node major the package supports and CI
+      # runs (22, engines ">=22"). A newer major types APIs that Node 22 does
+      # not have, so tsc would accept calls that fail at runtime there.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "npm"
     directory: "/src/dashboard"
     schedule:
@@ -21,3 +27,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    groups:
+      # CodeQL fails a run whose github/codeql-action steps (init, autobuild,
+      # analyze, upload-sarif) are on different versions, so bump them together.
+      codeql-action:
+        patterns: ["github/codeql-action*"]
