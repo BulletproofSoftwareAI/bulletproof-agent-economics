@@ -233,17 +233,18 @@ describe('POST /economics/events rate limit', () => {
 // decided "is this ingest" with two different matchers, so 20,000 bad-token
 // requests got 403 and none got 429. One predicate now decides both.
 describe('POST /economics/events path variants', () => {
-  // Express matches '/events' case-insensitively with an optional trailing slash,
-  // and the '/economics' mount absorbs one extra slash.
+  // Express matches '/events' case-insensitively with an optional trailing slash.
+  // Express 5 no longer lets the '/economics' mount absorb an extra slash, so
+  // '/economics//events' is not routed to ingest (Express 4 routed it).
   const routedToIngest = [
-    '/economics//events',
-    '/economics//events/',
     '/economics/events/',
     '/Economics/events',
     '/ECONOMICS/EVENTS/',
   ];
   // Spellings Express does not route to the events router.
   const notIngest = [
+    '/economics//events',
+    '/economics//events/',
     '/economics///events',
     '/economics/%65vents',
     '/economics/%2Fevents',
@@ -277,6 +278,15 @@ describe('POST /economics/events path variants', () => {
           .set('Authorization', authorization).send('{"not": json');
       expect((await malformed(`Bearer ${app.badToken}`)).status).toBe(401);
       expect((await malformed(app.adminAuth())).status).toBe(400);
+    });
+  }
+
+  for (const path of notIngest) {
+    it(`never records a valid admin event posted to ${path}`, async () => {
+      const app = await startApp();
+      const res = await request(app.server).post(path).set('Authorization', app.adminAuth()).send(app.body);
+      expect(res.status).toBe(404);
+      expect(app.recordCostEvent).not.toHaveBeenCalled();
     });
   }
 

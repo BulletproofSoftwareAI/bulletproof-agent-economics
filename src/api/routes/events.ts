@@ -16,8 +16,9 @@ const router = Router();
 /**
  * The ingest path relative to the /economics mount, matched the way Express
  * matches the router's own '/events' route: case-insensitive, with an optional
- * trailing slash. (The mount itself absorbs one extra slash, so
- * `/economics//events` arrives here as `/events`.)
+ * trailing slash. (Express 5 does not let the mount absorb an extra slash:
+ * `/economics//events` arrives as `//events`, which neither this pattern nor
+ * the router matches.)
  */
 const INGEST_PATH = /^\/events\/?$/i;
 
