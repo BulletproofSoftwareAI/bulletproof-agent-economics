@@ -1,6 +1,6 @@
 {
   "name": "agent-economics",
-  "version": "1.1.7",
+  "version": "1.1.8",
   "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
   "type": "module",
   "main": "dist/index.js",
