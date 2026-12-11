@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /economics/health` reports it.
 
-## Unreleased
+## 1.1.8 — 2026-12-11
+
+Security hardening (loopback by default, a constrained audit-forwarder spool), Express 5 and
+Node 26 base images, and the first release built, scanned and signed by the organisation's shared
+release workflow.
 
 ### Security
 - **Audit forwarder: untrusted data on both sides of the spool is constrained** (CodeQL
@@ -31,11 +35,46 @@ All notable changes to this project are documented here. Versions follow
   longer tells remote clients to use `ws://<host>:8097`. `README.md` and `.env.example` list
   `ECONOMICS_BIND_HOST`.
 
+### Changed
+- **Express 4.22.1 → 5.3.0** (#66). Express 5 no longer lets the `/economics` mount absorb an
+  extra slash, so `POST /economics//events` (and `//events/`) now gets 404 where Express 4 routed
+  it to ingest. The ingest rate limit and auth are unchanged: a spelling that is not ingest goes
+  through the per-IP limiter and the auth middleware like any other route, and a new test checks
+  that a valid admin token posting to any such spelling records nothing.
+- **Runtime dependencies:** `express-rate-limit` 8.6.0 → 8.7.5 (#48), `ioredis` 6.0.0 → 6.1.0
+  (#63), `nodemailer` 10.4.0 → 10.6.1 (#45), `pg` 8.22.0 → 8.23.1 (#62), `ws` 8.21.1 → 8.23.1
+  (#25, #64). `npm audit --omit=dev` reports 0 vulnerabilities at the root and in
+  `src/dashboard` (2026-12-11).
+- **Base images: `node:22-alpine` → `node:26-alpine`**, digest-pinned, for the API and
+  migrations images (#37) and the dashboard's build stage (#36).
+- **`compose.yaml` pulls the published release images by digest** instead of building them
+  (#50). It names the 1.1.7 images until the 1.1.8 images are published and repinned.
+- Development dependencies: `vitest` 4 → 5.1.2 (#47), `supertest` 7.3.2 (#68), `@types/node`
+  22.20.7 (#69), `@types/uuid` 11 (#30), `@types/ws` (#25), `@types/pg` (#62); dashboard
+  `vite` 8.4.0 (#35), `@vitejs/plugin-react` (#24), `@types/react` (#46).
+
+### Added
+- **`.github/workflows/release.yml`**: a published release builds the `api`, `migrations` and
+  `dashboard` images for `linux/amd64` and `linux/arm64`, scans each with trivy (a fixable HIGH
+  or CRITICAL fails the release), pushes them to GHCR as
+  `bulletproof-agent-economics-{api,dashboard,migrations}`, signs them keyless with cosign and
+  attaches an SPDX SBOM and per-image checksums, through the shared `tool-release` workflow (#73).
+  A pull request that changes an image's inputs gets a dry run.
+
 ### CI
 - **Dependabot no longer holds `github/codeql-action/upload-sarif`.** The hold from #23
   existed because `scorecard.yml`'s `analysis` job could not run while the repository was
   private. Since #54 that job runs on `main` with upload-sarif v4.39.3 and passes, so
   Dependabot bumps to the action are tested again.
+- CodeQL Action v3 → v4.39.5, pinned by commit (#54 moved to v4.39.3, #67 to v4.39.5);
+  `codeql-action` bumps are grouped and `@types/node` is held at Node 22 in Dependabot (#65). `ossf/scorecard-action` 2.5.0 →
+  2.6.0 (#40).
+
+### Documentation
+- The docs match the code (#51): the audit spool has no volume by default, the current image
+  scan, `compose exec`.
+- `docs/SBOM.md` and `docs/agent-economics.cyclonedx.json` regenerated for 1.1.8; `/economics/health`
+  examples read 1.1.8.
 
 ## 1.1.7 — 2026-11-28
 

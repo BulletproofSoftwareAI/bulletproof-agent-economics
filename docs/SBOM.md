@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.1.7** (`package.json` version). Regenerated 2026-11-14 for the 1.1.6 runtime dependency update (`nodemailer`): 81 components, as in 1.1.5 (1.1.0 to 1.1.4 shipped 84). 1.1.7 changes no runtime component; only the root component's version moves to 1.1.7.
+**Release: 1.1.8** (`package.json` version). Regenerated 2026-12-11 with npm 11.20.0 for the 1.1.8 runtime dependency updates (Express 5 and others, below): 82 components (1.1.5 to 1.1.7 listed 81; 1.1.0 to 1.1.4 listed 84). `uuid` 14.0.3 ships but is not among the 82; see the note under "Direct runtime dependencies".
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,18 +16,18 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.1.7`) come from `package.json` either way.
+(`pkg:npm/agent-economics@1.1.8`) come from `package.json` either way.
 
 ## Summary
 
-- **Runtime components (production, `--omit dev`): 81**
+- **Runtime components (production, `--omit dev`): 82**
 - **License distribution:**
 
 | License | Count |
 |---------|-------|
-| MIT | 72 |
+| MIT | 74 |
 | ISC | 4 |
-| Apache-2.0 | 3 |
+| Apache-2.0 | 2 |
 | BSD-3-Clause | 1 |
 | MIT-0 | 1 |
 
@@ -39,15 +39,15 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 | Package | Version | License |
 |---------|---------|---------|
 | `cors` | 2.8.6 | MIT |
-| `express` | 4.22.1 | MIT |
-| `express-rate-limit` | 8.6.0 | MIT |
+| `express` | 5.3.0 | MIT |
+| `express-rate-limit` | 8.7.5 | MIT |
 | `helmet` | 8.3.0 | MIT |
-| `ioredis` | 6.0.0 | MIT |
+| `ioredis` | 6.1.0 | MIT |
 | `jsonwebtoken` | 9.0.3 | MIT |
-| `nodemailer` | 10.4.0 | MIT-0 |
-| `pg` | 8.22.0 | MIT |
+| `nodemailer` | 10.6.1 | MIT-0 |
+| `pg` | 8.23.1 | MIT |
 | `uuid` | 14.0.3 | MIT |
-| `ws` | 8.21.1 | MIT |
+| `ws` | 8.23.1 | MIT |
 | `zod` | 4.6.7 | MIT |
 
 > 1.1.0 removed `better-sqlite3` (the SQLite audit bus was replaced by the
@@ -70,6 +70,18 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 > 1.1.7 changes no runtime component (`vitest` and `tsx` are dev-only).
 > `npm audit --omit=dev` still reports 0 vulnerabilities, at the root and in `src/dashboard`
 > (audit run 2026-11-28).
+>
+> 1.1.8 updates `express` (4.22.1 → 5.3.0), `express-rate-limit` (8.6.0 → 8.7.5),
+> `ioredis` (6.0.0 → 6.1.0), `nodemailer` (10.4.0 → 10.6.1), `pg` (8.22.0 → 8.23.1) and `ws`
+> (8.21.1 → 8.23.1). Express 5 replaces most of Express 4's transitive set (`router`,
+> `path-to-regexp` 8, `send` 1, `serve-static` 2, `type-is` 2 and others); `array-flatten`,
+> `utils-merge`, `cookie-signature` 1.0, `mime` 1 and `cluster-key-slot` 1.1.1 leave the list.
+> `npm audit --omit=dev` still reports 0 vulnerabilities, at the root and in `src/dashboard`
+> (audit run 2026-12-11).
+>
+> **`uuid` 14.0.3 is a runtime dependency that the 1.1.8 JSON does not list.** The dev-only
+> `@types/uuid` 11 (a stub that depends on `uuid`) makes `npm sbom --omit dev` drop it, although
+> `npm ls uuid --omit dev` shows it and `npm ci --omit=dev` (the image build) installs it.
 
 ## Dev dependencies (not shipped)
 
@@ -83,7 +95,7 @@ ship in the dashboard image, not its `node_modules`.
 
 | Image | Base | Notes |
 |-------|------|-------|
-| API / migrations | `node:22-alpine` (Node 22 LTS, digest-pinned) | Runs as non-root `node`. No native build toolchain. `apk upgrade` at build; the bundled npm, npx, corepack and yarn are removed from the runtime stage. |
+| API / migrations | `node:26-alpine` (Node 26, digest-pinned) | Runs as non-root `node`. No native build toolchain. `apk upgrade` at build; the bundled npm, npx, corepack and yarn are removed from the runtime stage. |
 | Dashboard | `nginxinc/nginx-unprivileged:alpine` (digest-pinned) | Runs as non-root `nginx` (UID 101), listens on 8080. `apk upgrade` at build. |
 
 Image scan results for this release: [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPTED-RISK.md).

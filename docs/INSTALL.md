@@ -48,7 +48,7 @@ Verify:
 
 ```bash
 curl -s http://localhost:8097/economics/health
-# {"status":"ok","service":"agent-economics","version":"1.1.7","timestamp":"...",
+# {"status":"ok","service":"agent-economics","version":"1.1.8","timestamp":"...",
 #  "audit_forwarder":{"enabled":false,"reason":"disabled (set AUDIT_FORWARDER_ENABLED=true to forward audit events)"}}
 ```
 

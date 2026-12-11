@@ -1,8 +1,9 @@
 # Accepted security risk — container images — bulletproof-agent-economics
 
-Generated 2026-11-28 by `image-risk.py` from `trivy image --severity HIGH,CRITICAL` (Trivy 0.69.1) on the
+Generated 2026-12-11 from `trivy image --severity HIGH,CRITICAL` (Trivy 0.69.1) on the
 three release images, one run per image and platform (linux/amd64 and linux/arm64, each built with
-`--no-cache --pull`), merged here. Release 1.1.7. The 2026-10-29 result for 1.1.0 was the same.
+`--no-cache --pull`), merged here. Release 1.1.8. The results for 1.1.0 (2026-10-29) and 1.1.7 (2026-11-28)
+were the same. The release workflow's own trivy scan of the amd64 image gates every release as well.
 
 These tables list HIGH/CRITICAL findings in **base operating-system packages for which the distribution has
 published no fixed version**. They cannot be removed by upgrading. They are accepted until a fix ships;
@@ -10,13 +11,13 @@ rebuilding the image picks the fix up automatically (each Dockerfile runs `apk u
 time). Any vulnerability that HAS a fix, and any vulnerability in an application (language) dependency, blocks
 a release instead and is never listed here.
 
-**Result for 1.1.7: nothing is accepted and nothing blocks.** All three images scan with 0 HIGH and
+**Result for 1.1.8: nothing is accepted and nothing blocks.** All three images scan with 0 HIGH and
 0 CRITICAL findings on both platforms.
 
 | Image | Build | Base OS (as reported by Trivy) | Accepted (amd64 / arm64) | Blockers |
 |---|---|---|---|---|
-| api | `docker build --target api .` | alpine 3.24.3 | **0** / **0** (CRITICAL 0, HIGH 0) | 0 |
-| migrations | `docker build --target migrations .` | alpine 3.24.3 | **0** / **0** (CRITICAL 0, HIGH 0) | 0 |
+| api | `docker build --target api .` | alpine 3.24.4 | **0** / **0** (CRITICAL 0, HIGH 0) | 0 |
+| migrations | `docker build --target migrations .` | alpine 3.24.4 | **0** / **0** (CRITICAL 0, HIGH 0) | 0 |
 | dashboard | `docker build src/dashboard` | alpine 3.24.2 (base layer; `apk upgrade` raises `/etc/alpine-release`) | **0** / **0** (CRITICAL 0, HIGH 0) | 0 |
 
 ## What changed to get here
