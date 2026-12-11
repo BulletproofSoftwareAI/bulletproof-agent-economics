@@ -136,7 +136,7 @@ npx vitest run       # tests
 - [docs/audit-forwarder.md](docs/audit-forwarder.md) — optional governance audit forwarder.
 - [docs/SBOM.md](docs/SBOM.md) — software bill of materials.
 - [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 1.1.8
-  (Trivy, 2026-11-28, linux/amd64 and linux/arm64): api, migrations and dashboard images,
+  (Trivy, 2026-12-11, linux/amd64 and linux/arm64): api, migrations and dashboard images,
   0 critical / 0 high, nothing accepted.
 - [docs/scan/scan-report.md](docs/scan/scan-report.md) — source-code scan report (Code Hardener,
   2026-07-24, 1.0.x tree; not re-run for 1.1.0).
