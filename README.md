@@ -46,8 +46,8 @@ cp .env.example .env
 sed -i.bak -e "s/^ECONOMICS_DB_PASSWORD=.*/ECONOMICS_DB_PASSWORD=$(openssl rand -hex 24)/" \
            -e "s/^ECONOMICS_JWT_SECRET=.*/ECONOMICS_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
 docker compose up -d --wait
-curl -s http://127.0.0.1:8097/economics/health
-# {"status":"ok","service":"agent-economics","version":"...",...}
+curl -s http://127.0.0.1:8097/health
+# {"service":"agent-economics",...,"contract":"health/v1","name":"agent-economics","version":"...","status":"ok","checks":[...]}
 ```
 
 [`compose.yaml`](compose.yaml) starts Postgres (pgvector/pg16) and Redis (Valkey), both pinned

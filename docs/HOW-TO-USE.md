@@ -1,7 +1,7 @@
 # How to use — bulletproof-agent-economics
 
 All routes are mounted under the **`/economics`** prefix on the API port
-(default `8097`). Every route except `/economics/health` requires a JWT bearer
+(default `8097`), except `GET /health`. Every route except the two health routes requires a JWT bearer
 token; some write routes additionally require the `admin` role. See
 [ADMINISTRATOR.md](ADMINISTRATOR.md) for the auth model and token minting.
 
@@ -21,11 +21,28 @@ Authorization: Bearer <jwt>
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/economics/health` | none | Liveness + version. |
+| `GET` | `/health` | none | Health in the shared `health/v1` shape, plus version. |
+| `GET` | `/economics/health` | none | The same answer at the older path. |
 
 ```bash
-curl -s http://localhost:8097/economics/health
+curl -s http://localhost:8097/health
 ```
+
+The answer follows the suite's `health/v1` contract (`contracts/health-v1.md` in
+bulletproof-marketplace): `contract`, `name` (`agent-economics`), `version`, `status`
+(`ok`, `degraded` or `down`) and `checks`. It is built from in-process state; the route
+itself queries nothing.
+
+| Check | Required | Status |
+|-------|----------|--------|
+| `database` | yes | `down` with the error code (for example `ECONNREFUSED` or `57P01`) after a query or the pool failed to reach Postgres; `ok` again after the next query that succeeds. Request-level SQL errors (a constraint, a bad value) do not count. |
+| `audit_forwarder` | no | `off` when the forwarder is not enabled; `degraded` when its last error is newer than its last success; else `ok`. |
+
+HTTP 200 for `ok` and `degraded`, 503 for `down`, with `Cache-Control: no-store`.
+The older fields stay: `service`, `timestamp` and `audit_forwarder` (the forwarder's
+full status). Before health/v1 the route always answered 200; it now answers 503 while
+the database is unreachable, so the compose healthcheck reports the container unhealthy
+then.
 
 ### Live metrics (dashboard feed)
 
