@@ -16,7 +16,7 @@ function buildApp() {
 describe('GET /economics/health', () => {
   const app = buildApp();
 
-  it('AE-12: reports audit_forwarder before and after a status provider is set, always 200', async () => {
+  it('AE-12: reports audit_forwarder before and after a status provider is set; 200 while the database is up', async () => {
     const before = await request(app).get('/economics/health');
     expect(before.status).toBe(200);
     expect(before.body.status).toBe('ok');

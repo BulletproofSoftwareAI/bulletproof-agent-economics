@@ -2,7 +2,26 @@
 
 All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
-`GET /economics/health` reports it.
+`GET /health` reports it.
+
+## Unreleased
+
+### Added
+- **`GET /health` in the suite's `health/v1` shape** (bulletproof-marketplace
+  `contracts/health-v1.md`). The catalog already names `/health` for this service; until now
+  only `/economics/health` existed. Both paths give the same answer: `contract`, `name`,
+  `version`, `status` and `checks` (`database`, required; `audit_forwarder`, optional), with
+  `Cache-Control: no-store`. Built from in-process state: the database check reports the last
+  connection-level failure a query saw (its error code only), cleared by the next query that
+  succeeds; the route itself queries nothing. Conformance tests in
+  `src/api/routes/__tests__/health-v1.test.ts`.
+
+### Changed
+- **Health answers 503 while the database is unreachable** (it always answered 200). The
+  compose healthcheck therefore reports the container unhealthy while Postgres is down. The
+  older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
+  `ok` value when healthy and can now also be `degraded` or `down`.
+- The startup log names `GET /health`.
 
 ## 1.1.8 — 2026-12-11
 

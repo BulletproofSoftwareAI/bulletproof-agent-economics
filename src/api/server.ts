@@ -119,11 +119,14 @@ export function createApp() {
   });
 
   // Body parsing for every other /economics route, after the per-IP limiter.
-  // Nothing outside /economics is routed, so those paths are never parsed: the
-  // limiter counts them and they get 404 (429 once over budget).
+  // Nothing outside /economics is routed except GET /health (no body), so those
+  // paths are never parsed: the limiter counts them and they get 404 (429 once
+  // over budget).
   app.use('/economics', express.json({ limit: '1mb' }));
 
-  // Health endpoint — unauthenticated
+  // Health endpoint — unauthenticated. GET /health is health/v1's path (the catalog's
+  // health.path); GET /economics/health is the same answer at the older path.
+  app.use('/', healthRouter);
   app.use('/economics', healthRouter);
 
   // All other routes — require authentication
@@ -294,7 +297,7 @@ export async function startServer(): Promise<void> {
         : formatListenAddress(config.bindHost, config.port);
     console.log(`[server] Agent Economics API listening on ${address}`);
     console.log(`[server] WebSocket at ws://${address}/economics/stream`);
-    console.log(`[server] Health check: http://${address}/economics/health`);
+    console.log(`[server] Health check: http://${address}/health`);
   });
 }
 

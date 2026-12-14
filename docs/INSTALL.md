@@ -36,7 +36,7 @@ On start you should see:
 ```
 [server] Agent Economics API listening on 127.0.0.1:8097
 [server] WebSocket at ws://127.0.0.1:8097/economics/stream
-[server] Health check: http://127.0.0.1:8097/economics/health
+[server] Health check: http://127.0.0.1:8097/health
 ```
 
 The API listens on loopback only unless `ECONOMICS_BIND_HOST` names another
@@ -47,13 +47,17 @@ proxy (`https://`, `wss://`); see
 Verify:
 
 ```bash
-curl -s http://localhost:8097/economics/health
-# {"status":"ok","service":"agent-economics","version":"1.1.8","timestamp":"...",
-#  "audit_forwarder":{"enabled":false,"reason":"disabled (set AUDIT_FORWARDER_ENABLED=true to forward audit events)"}}
+curl -s http://localhost:8097/health
+# {"service":"agent-economics","timestamp":"...",
+#  "audit_forwarder":{"enabled":false,"reason":"disabled (set AUDIT_FORWARDER_ENABLED=true to forward audit events)"},
+#  "contract":"health/v1","name":"agent-economics","version":"1.1.8","status":"ok",
+#  "checks":[{"name":"database","status":"ok","detail":"no connection error seen"},
+#            {"name":"audit_forwarder","status":"off","detail":"not configured"}]}
 ```
 
-> `/economics/health` is the only unauthenticated route. See
-> [ADMINISTRATOR.md](ADMINISTRATOR.md) for the auth model.
+> `GET /health` and `GET /economics/health` (the same answer at the older path) are
+> the only unauthenticated routes. See [ADMINISTRATOR.md](ADMINISTRATOR.md) for the
+> auth model, and [HOW-TO-USE.md, Health](HOW-TO-USE.md#health) for the fields.
 
 ### Development mode
 
