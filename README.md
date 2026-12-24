@@ -4,7 +4,7 @@
 
 ![bulletproof-agent-economics — overview](docs/media/infographic.png)
 
-*Overview of 1.1.6 as shipped in Bulletproof suite v1.0.0 (2026-11-28). The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
+*The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
 
 `bulletproof-agent-economics` tracks what your agents cost, reports spend against
 monthly project budgets, recommends the most cost-effective model tier for a task,
@@ -46,8 +46,8 @@ cp .env.example .env
 sed -i.bak -e "s/^ECONOMICS_DB_PASSWORD=.*/ECONOMICS_DB_PASSWORD=$(openssl rand -hex 24)/" \
            -e "s/^ECONOMICS_JWT_SECRET=.*/ECONOMICS_JWT_SECRET=$(openssl rand -hex 32)/" .env && rm .env.bak
 docker compose up -d --wait
-curl -s http://127.0.0.1:8097/health
-# {"service":"agent-economics",...,"contract":"health/v1","name":"agent-economics","version":"...","status":"ok","checks":[...]}
+curl -s http://127.0.0.1:8097/economics/health
+# {"status":"ok","service":"agent-economics","version":"...",...}
 ```
 
 [`compose.yaml`](compose.yaml) starts Postgres (pgvector/pg16) and Redis (Valkey), both pinned
@@ -145,8 +145,8 @@ npx vitest run       # tests
 
 Generated overview media (NotebookLM) lives in [`media/`](media/): a slide deck,
 an explainer video, and a briefing document. The overview infographic is in
-[`docs/media/`](docs/media/). The set describes 1.1.6 as shipped in Bulletproof
-suite v1.0.0 (2026-11-28).
+[`docs/media/`](docs/media/). The deck, video and briefing describe 1.1.6 as shipped in
+Bulletproof suite v1.0.0 (2026-11-28); the infographic was regenerated on 2026-12-17.
 
 ## License
 
