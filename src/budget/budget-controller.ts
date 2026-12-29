@@ -16,6 +16,7 @@ import type {
 import { ECONOMICS_EVENT_TYPES } from '../types.js';
 import { config } from '../config.js';
 import {
+  currentMonth,
   getProjectBudget,
   getAgentSessionBudget,
   atomicIncrementAndCheck,
@@ -156,7 +157,7 @@ export class BudgetController {
     costCents: number,
   ): Promise<BudgetSnapshot> {
     return atomicIncrementAndCheck(
-      projectSpendKey(projectId),
+      projectSpendKey(projectId, await currentMonth()),
       `budget:project:${projectId}:cap_cents`,
       costCents,
     );

@@ -47,7 +47,7 @@ vi.mock('../../../database.js', () => ({
   transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({
     query: vi.fn(async (sql: string, params: unknown[]) => {
       if (sql.includes('INSERT INTO cost_events')) insertCalls.push(params);
-      return { rows: [] };
+      return { rows: [{ month: '2026-10' }] };
     }),
   })),
   query: vi.fn(async () => ({ rows: [] })),

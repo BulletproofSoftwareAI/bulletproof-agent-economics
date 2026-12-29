@@ -48,7 +48,7 @@ vi.mock('../../database.js', () => ({
         insertCalls.push(params);
         if (insertError) throw insertError;
       }
-      return { rows: [] };
+      return { rows: [{ month: '2026-10' }] };
     }),
   })),
   query: vi.fn(async () => ({ rows: [] })),

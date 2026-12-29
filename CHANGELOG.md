@@ -47,8 +47,9 @@ All notable changes to this project are documented here. Versions follow
 - The ROI ratio is worked out from the exact cost, not from whole cents: a feature that cost less than
   one cent had a ratio of 0. `roi_calculations.roi_ratio` could not hold a ratio of 10,000 or more,
   which a feature that cost a few cents reaches (migration 013).
-- An event at the end of a month could count in one month in the ledger and in the next in Redis. Both
-  now use the event's own time in UTC (migration 014).
+- An event at the end of a month could count in one month in the ledger and in another in Redis. The
+  ledger now takes the month from the event's own time, in the time zone of the database session as
+  before, and the budget spend in Redis uses the same month. Existing rows and counters go on.
 - A budget or live update that Redis refuses is logged. It was dropped without a word.
 - A stored chargeback report reads its totals and its models in one query. An event recorded in
   between could be in one and not in the other.

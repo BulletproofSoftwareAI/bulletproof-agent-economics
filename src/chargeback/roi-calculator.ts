@@ -86,7 +86,7 @@ export async function computeROI(
       config.roiDeveloperRateCentsPerHour,
       estimatedManualHours,
       estimatedManualCents,
-      roi.roi_ratio,
+      `${roiRatio}e-4`, // as text: a large ratio has more digits than a JavaScript number holds
     ],
   );
 

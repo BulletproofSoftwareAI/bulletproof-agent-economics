@@ -37,8 +37,8 @@ vi.mock('../../redis.js', () => ({
   }),
 }));
 vi.mock('../../database.js', () => ({
-  transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [] })) })),
-  query: vi.fn(async () => ({ rows: [] })),
+  transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [{ month: '2026-10' }] })) })),
+  query: vi.fn(async () => ({ rows: [{ month: '2026-10' }] })),
 }));
 vi.mock('../../metering/event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
 vi.mock('../websocket.js', () => ({

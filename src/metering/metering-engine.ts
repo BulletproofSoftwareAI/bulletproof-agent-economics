@@ -160,7 +160,7 @@ export class MeteringEngine {
     // baseline, the audit emit and every broadcast follow only once Postgres
     // has stored the row: run in parallel, a refused INSERT (e.g. a value
     // beyond an INTEGER column) still added its cost to the budget spend.
-    await this.insertCostEvent(event);
+    const month = await this.insertCostEvent(event);
 
     // REQ-057: anomaly check MUST run before updateRedisState writes this
     // event's own cost into the baseline sorted set — otherwise the check
@@ -171,7 +171,7 @@ export class MeteringEngine {
 
     // Parallel: Redis update + Audit bus emit
     await Promise.all([
-      this.updateRedisState(event),
+      this.updateRedisState(event, month),
       this.emitToAuditBus(event),
     ]);
 
@@ -263,9 +263,10 @@ export class MeteringEngine {
 
   /**
    * Insert cost event and update ledger aggregates in one transaction.
+   * Returns the month (YYYY-MM) the ledger counted the event in.
    */
-  private async insertCostEvent(event: CostEvent): Promise<void> {
-    await transaction(async (client: pg.PoolClient) => {
+  private async insertCostEvent(event: CostEvent): Promise<string> {
+    return transaction(async (client: pg.PoolClient) => {
       await client.query(
         `INSERT INTO cost_events (
           event_id, event_type, agent_id, session_id, project_id,
@@ -326,16 +327,18 @@ export class MeteringEngine {
 
       // The totals are whole cents. What is less than a cent stays in
       // cost_rest_microcents until it makes a full one (migration 011). The
-      // month is that of the event in UTC, as for the spend in Redis.
+      // month is that of the event's own time, in the time zone of the session
+      // like every other month and day here; the spend in Redis takes it over.
+      let month = '';
       for (const scope of scopes) {
-        await client.query(
+        const { rows } = await client.query<{ month: string }>(
           `INSERT INTO cost_ledger (
             scope_type, scope_id, parent_scope_id,
             total_cost_cents, total_input_tokens, total_output_tokens,
             total_cache_read_tokens, total_events, budget_spent_cents,
             cost_rest_microcents, period_start, updated_at
           ) VALUES ($1, $2, $3, $4::bigint / 1000000, $5, $6, $7, 1, $4::bigint / 1000000,
-            $4::bigint % 1000000, date_trunc('month', $8::timestamptz, 'UTC'), NOW())
+            $4::bigint % 1000000, date_trunc('month', $8::timestamptz), NOW())
           ON CONFLICT (scope_type, scope_id, period_start)
           DO UPDATE SET
             total_cost_cents = cost_ledger.total_cost_cents
@@ -347,7 +350,8 @@ export class MeteringEngine {
             budget_spent_cents = cost_ledger.budget_spent_cents
               + (cost_ledger.cost_rest_microcents + $4::bigint) / 1000000,
             cost_rest_microcents = (cost_ledger.cost_rest_microcents + $4::bigint) % 1000000,
-            updated_at = NOW()`,
+            updated_at = NOW()
+          RETURNING to_char(period_start, 'YYYY-MM') AS month`,
           [
             scope.type,
             scope.id,
@@ -359,7 +363,9 @@ export class MeteringEngine {
             event.timestamp,
           ],
         );
+        month = rows[0].month;
       }
+      return month;
     });
   }
 
@@ -381,13 +387,14 @@ export class MeteringEngine {
 
   /**
    * Update Redis budget state and publish event for real-time dashboard.
+   * `month` is the one the ledger counted the event in.
    */
-  private async updateRedisState(event: CostEvent): Promise<void> {
+  private async updateRedisState(event: CostEvent, month: string): Promise<void> {
     const redis = getRedis();
     const pipeline = redis.pipeline();
 
     // Atomic budget spend updates
-    const spendKey = projectSpendKey(event.project_id, new Date(event.timestamp));
+    const spendKey = projectSpendKey(event.project_id, month);
     pipeline.eval(
       ADD_SPEND_SCRIPT, 2, spendKey, spendRestKey(spendKey), event.cost_microcents, PROJECT_SPEND_TTL_SECONDS,
     );
@@ -495,7 +502,7 @@ export class MeteringEngine {
         COALESCE(total_output_tokens, 0) as total_output_tokens
        FROM cost_ledger
        WHERE scope_type = 'project' AND scope_id = $1
-         AND period_start = date_trunc('month', NOW(), 'UTC')`,
+         AND period_start = date_trunc('month', NOW())`,
       [projectId],
     );
     if (result.rows.length === 0) {

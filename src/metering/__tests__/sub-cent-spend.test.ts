@@ -7,7 +7,7 @@
 //      random ids. The schema and the keys are removed afterwards.
 // =============================================================================
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,7 +97,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     await admin.query(
       `INSERT INTO cost_ledger (scope_type, scope_id, total_cost_cents, total_events, budget_spent_cents, period_start)
        VALUES ('project', $1, 500, 9, 500, date_trunc('month', NOW()))`, [project]);
-    await redisModule.getRedis().set(budget.projectSpendKey(project), '500');
+    await redisModule.getRedis().set(budget.projectSpendKey(project, await budget.currentMonth()), '500');
     await budget.setProjectBudgetCap(project, 1000);
 
     for (const f of files.filter((name) => name >= '011')) {
@@ -143,7 +143,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
       expect(await ledger(scope, scopeId), scope).toEqual({ total: '51', spent: '51', events: 200, rest: '0' });
     }
     expect(await budget.getProjectBudget(project)).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
-    const key = budget.projectSpendKey(project);
+    const key = budget.projectSpendKey(project, await budget.currentMonth());
     expect(await redisModule.getRedis().ttl(key)).toBeGreaterThan(31 * 86400);
   });
 
@@ -182,40 +182,20 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
   });
 
-  it('an event counts in the month of its own UTC time, whatever the time zone of the database session', async () => {
-    const late = { project_id: `${project}-late`, agent_id: `late-${id}` };
-    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-31T23:59:59Z') });
-    try {
-      await record(1, late);
-    } finally {
-      vi.useRealTimers();
+  it('stores every digit of a large ROI ratio', async () => {
+    const roi = { project_id: `${project}-digits`, feature_id: `h-${id}`, agent_id: `h-${id}` };
+    await admin.query(
+      `INSERT INTO cost_events (event_id, event_type, agent_id, session_id, project_id, feature_id, model, input_tokens,
+                                output_tokens, cost_cents, cost_microcents, latency_ms, routed_tier)
+       VALUES (gen_random_uuid(), 'llm_call', $1, 's', $2, $3, 'm', 0, 0, 0, 31, 1, 'haiku')`,
+      [roi.agent_id, roi.project_id, roi.feature_id]);
+    const { computeROI } = await import('../../chargeback/roi-calculator.js');
+    for (let i = 0; i < 2; i++) { // a new row, and the same row again
+      await computeROI(roi.feature_id, roi.project_id, 1000);
+      expect((await admin.query('SELECT roi_ratio::text AS r FROM roi_calculations WHERE feature_id = $1', [roi.feature_id])).rows)
+        .toEqual([{ r: '1935483870967.7419' }]); // 60,000,000 cents / 31 micro-cents
     }
-    const { rows } = await admin.query(
-      `SELECT period_start FROM cost_ledger WHERE scope_type = 'project' AND scope_id = $1`, [late.project_id]);
-    expect(rows.map((r) => r.period_start.toISOString())).toEqual(['2026-01-01T00:00:00.000Z']);
-    await admin.query('DELETE FROM cost_events WHERE project_id = $1', [late.project_id]);
-  });
-
-  it('migration 014 moves the months of a database in another time zone to UTC, once', async () => {
-    const sql = readFileSync(join(MIGRATIONS_DIR, '014_ledger_period_utc.sql'), 'utf-8');
-    const periods = async () => (await admin.query(
-      `SELECT total_cost_cents, period_start FROM cost_ledger WHERE scope_id = $1 ORDER BY period_start`, [`tz-${id}`],
-    )).rows.map((r) => [r.total_cost_cents, r.period_start.toISOString()]);
-    for (const [zone, start] of [['America/New_York', '2026-10-01 00:00-04'], ['Asia/Tokyo', '2026-11-01 00:00+09'], ['UTC', '2026-12-01 00:00Z']]) {
-      await admin.query(
-        `INSERT INTO cost_ledger (scope_type, scope_id, total_cost_cents, period_start) VALUES ('project', $1, 7, $2)`,
-        [`tz-${id}`, start]);
-      try {
-        await admin.query(`SET TIME ZONE '${zone}'`);
-        await admin.query(sql);
-        await admin.query(sql);
-      } finally {
-        await admin.query('RESET TIME ZONE');
-      }
-    }
-    expect(await periods()).toEqual([
-      ['7', '2026-10-01T00:00:00.000Z'], ['7', '2026-11-01T00:00:00.000Z'], ['7', '2026-12-01T00:00:00.000Z'],
-    ]);
+    await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
   });
 
   it('the total of a report is rounded once, not once per line', async () => {
@@ -243,7 +223,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
   it('whole cents an older version added in between are kept', async () => {
     const old = `${project}-old`;
     await record(4, { project_id: old, agent_id: `d-${id}` }); // 1.02 cents
-    await redisModule.getRedis().incrby(budget.projectSpendKey(old), 5);
+    await redisModule.getRedis().incrby(budget.projectSpendKey(old, await budget.currentMonth()), 5);
     await admin.query(
       `UPDATE cost_ledger SET total_cost_cents = total_cost_cents + 5, budget_spent_cents = budget_spent_cents + 5
         WHERE scope_type = 'project' AND scope_id = $1`, [old]);

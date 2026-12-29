@@ -58,7 +58,9 @@ export async function generateReport(
 
   const byScope = new Map<string, ScopeModelRow[]>();
   for (const row of result.rows) {
-    byScope.set(row.scope_id, [...(byScope.get(row.scope_id) ?? []), row]);
+    const rows = byScope.get(row.scope_id);
+    if (rows) rows.push(row);
+    else byScope.set(row.scope_id, [row]);
   }
 
   const exactCost = (rows: ScopeModelRow[]) => rows.reduce((s, r) => s + BigInt(r.cost_microcents), 0n);

@@ -42,10 +42,13 @@ const fakeRedis = {
   async zremrangebyscore() { return 0; },
 };
 
+/** The month as a database in UTC gives it. */
+const thisMonth = () => [{ month: new Date().toISOString().slice(0, 7) }];
+
 vi.mock('../../redis.js', () => ({ getRedis: () => fakeRedis }));
 vi.mock('../../database.js', () => ({
-  transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [] })) })),
-  query: vi.fn(async () => ({ rows: [] })),
+  transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: thisMonth() })) })),
+  query: vi.fn(async (sql: string) => ({ rows: /AS month/.test(sql) ? thisMonth() : [] })),
 }));
 vi.mock('../event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
 
@@ -106,14 +109,17 @@ describe('project budget spend is per calendar month', () => {
     expect(await getProjectBudget('p4')).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
   });
 
-  it('an event stored at the end of a month counts in that month, in the ledger and in Redis', async () => {
+  it('the spend in Redis takes the month that the ledger gave the event', async () => {
     vi.setSystemTime(new Date('2026-12-31T23:59:59.900Z'));
     const ledger: unknown[][] = [];
     const { transaction } = await import('../../database.js');
     vi.mocked(transaction).mockImplementationOnce(async (fn) => {
-      await fn({ query: async (sql: string, params: unknown[]) => { if (/INTO cost_ledger/.test(sql)) ledger.push(params); } } as never);
+      const month = await fn({ query: async (sql: string, params: unknown[]) => {
+        if (/INTO cost_ledger/.test(sql)) ledger.push(params);
+        return { rows: [{ month: '2026-12' }] };
+      } } as never);
       vi.setSystemTime(new Date('2027-01-01T00:00:00.100Z')); // stored; the counters follow
-      return undefined as never;
+      return month as never;
     });
     await new MeteringEngine().recordCostEvent(event('p6'));
     expect(ledger.length).toBeGreaterThan(0);

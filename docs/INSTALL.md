@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - **Node.js ≥ 22** (`engines.node` in `package.json`).
-- **PostgreSQL 12 or later** — the authoritative cost ledger.
+- **PostgreSQL** — the authoritative cost ledger.
 - **Redis** — live counters and pub/sub for the WebSocket stream. An account with restricted
   commands needs `EVAL` as well.
 - No native build toolchain is needed: there are no native dependencies.
@@ -75,7 +75,8 @@ npx vitest run         # tests
 > `TEST_DATABASE_URL` points at a disposable database that already has every
 > migration applied (`DATABASE_URL=<that database> npm run migrate` first); on
 > an empty database the 008 test fails. The sub-cent spend test also needs
-> `TEST_REDIS_URL`, a disposable Redis or Valkey. The spend script test needs only that: run it
+> `TEST_REDIS_URL`, a disposable Redis or Valkey, and so does the month boundary test, which leaves
+> its rows, keys and clock schemas there. The spend script test needs only that: run it
 > after any change to a Redis script in `src/budget/budget-state.ts`. The Event Router
 > integration test is skipped unless `EVENT_ROUTER_URL` is set.
 
@@ -184,7 +185,6 @@ order by `npm run migrate`:
 | `011_ledger_microcents_rest.sql` | `cost_ledger.cost_rest_microcents` — the part of a cent not yet in the totals |
 | `012_daily_summary_exact_cost.sql` | `daily_cost_summary` from the exact cost |
 | `013_roi_ratio_range.sql` | wider `roi_calculations.roi_ratio` |
-| `014_ledger_period_utc.sql` | `cost_ledger` months begin at midnight UTC |
 
 ---
 

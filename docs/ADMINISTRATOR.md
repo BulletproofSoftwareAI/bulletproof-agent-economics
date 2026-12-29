@@ -290,8 +290,8 @@ in whole cents, rounded down once:
   `daily_cost_summary` have the exact cost of each row as well (`cost_microcents`,
   `total_cost_microcents`), and the export has the total in `report_total_cost_cents`.
 
-The month of an event, in the ledger and in Redis, is that of its own time in UTC. Migration 014 moves
-the ledger months of a database in another time zone to UTC; their figures stay as they are.
+The month of an event, in the ledger and in Redis, is that of its own time, in the time zone of the
+database session (UTC with `compose.yaml`). Existing rows and counters go on as they are.
 
 Upgrade: stop every API instance of the earlier version, run the migrations, then start the new
 ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds
