@@ -93,7 +93,7 @@ to the current calendar month (UTC). Stored defaults if omitted:
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/economics/chargeback` | token | Chargeback line items for a period. `?start=`, `?end=` (YYYY-MM-DD), `?scope=project\|agent\|department\|organization`. |
-| `GET` | `/economics/chargeback/export` | token | Same data as download. `?format=json\|csv`. CSV cells are quoted, and a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not run it. |
+| `GET` | `/economics/chargeback/export` | token | Same data as download. `?format=json\|csv`. CSV cells are quoted, and a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not run it. `cost_cents` is rounded down per row; `cost_microcents` is the exact cost (1 cent = 1,000,000), and `report_total_cost_cents` is the total of the whole export, the same on every row (do not add it up). |
 | `GET` | `/economics/roi/:feature_id` | token | Reads `roi_calculations` for a feature (404 if none). The service never writes that table, so this is 404 unless you insert rows yourself. |
 
 Chargeback counts every `cost_events` row, so the zero-cost rows written by
@@ -174,7 +174,11 @@ in the loaded pricing table (the 13 built-ins plus any added by
 external_api | cache_hit`. `input_tokens`, `output_tokens`, `cache_read_tokens`
 and `latency_ms` (default 0) must be integers from 0 to 2,147,483,647, or the
 request gets 400; so does an event whose computed cost exceeds 2,147,483,647 cents,
-however large, and nothing is recorded for it. Costs are always integer cents. The response does not carry a budget
+however large, and nothing is recorded for it. Costs are always integer cents:
+an event's `cost_cents` is rounded down, so a call under one cent shows 0. Totals (project
+budgets, ledger, chargeback, ROI, trends) add up the exact cost and are rounded down once. The hourly
+rate of `/economics/live` comes from the exact cost too and is rounded to the nearest cent (a half goes
+up), and an ROI ratio is worked out from it before any rounding. So the total of a report can be higher than the sum of its lines. The response does not carry a budget
 decision; budget checks are reported over the WebSocket only.
 
 ## WebSocket stream

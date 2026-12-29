@@ -3,7 +3,23 @@
 // REQ-051: ROI = manual_cost / ai_cost
 // =============================================================================
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { query } from '../../database.js';
+import { computeROI } from '../roi-calculator.js';
+
+vi.mock('../../database.js', () => ({ query: vi.fn(async () => ({ rows: [] })) }));
+
+describe('computeROI', () => {
+  it('returns the ratio that it stores, to the last decimal', async () => {
+    vi.mocked(query).mockResolvedValueOnce({
+      rows: [{ total_cost_cents: '0', total_cost_microcents: '31', session_count: '1' }],
+    } as never);
+    const roi = await computeROI('f', 'p', 471); // 28,260,000 cents / 31 micro-cents
+    const stored = vi.mocked(query).mock.calls[1][1]![9];
+    expect(stored).toBe('9116129032258065e-4');
+    expect(roi.roi_ratio).toBe(911_612_903_225.8065);
+  });
+});
 
 // Test the ROI calculation logic directly (without DB)
 describe('ROI calculation logic', () => {

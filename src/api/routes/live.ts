@@ -30,8 +30,8 @@ router.get('/live', authMiddleware, async (_req, res) => {
     const rateWindowStart = new Date(Date.now() - rateWindowMinutes * 60_000).toISOString();
 
     const [costRateResult, activeAgents, eventsPerMinRaw] = await Promise.all([
-      query<{ window_cost_cents: string | null }>(
-        `SELECT COALESCE(SUM(cost_cents), 0) as window_cost_cents
+      query<{ window_cost_microcents: string | null }>(
+        `SELECT COALESCE(SUM(cost_microcents), 0) as window_cost_microcents
          FROM cost_events
          WHERE created_at >= $1`,
         [rateWindowStart],
@@ -39,8 +39,7 @@ router.get('/live', authMiddleware, async (_req, res) => {
       redis.zrangebyscore('metrics:live:active_agents', windowCutoffMs, '+inf'),
       redis.get(eventsPerMinuteKey()),
     ]);
-    const windowCostCents = parseInt(costRateResult.rows[0]?.window_cost_cents ?? '0', 10);
-    const costRateCentsPerHour = Math.round(windowCostCents * (60 / rateWindowMinutes));
+    const costRateCentsPerHour = centsPerHour(costRateResult.rows[0]?.window_cost_microcents ?? '0', rateWindowMinutes);
 
     // Opportunistically prune members older than the window so the sorted
     // set doesn't grow unbounded either — best-effort, doesn't block the
@@ -94,5 +93,12 @@ router.get('/live', authMiddleware, async (_req, res) => {
     res.status(500).json({ error: 'Failed to fetch live metrics', ...(process.env.NODE_ENV !== 'production' && { detail: (err as Error).message }) });
   }
 });
+
+/** Micro-cents spent in a window, as cents per hour: exact, and rounded once (a half goes up). */
+function centsPerHour(microCents: string, windowMinutes: number): number {
+  if (windowMinutes <= 0) return 0;
+  const perCent = BigInt(windowMinutes) * 1_000_000n;
+  return Number((BigInt(microCents) * 120n + perCent) / (2n * perCent));
+}
 
 export default router;

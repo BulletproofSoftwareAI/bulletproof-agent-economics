@@ -4,10 +4,20 @@
 // =============================================================================
 
 import { query } from '../database.js';
+import { wholeCents } from '../metering/cost-calculator.js';
 import type { ChargebackReport, ChargebackLineItem } from '../types.js';
 import { randomUUID } from 'node:crypto';
 
 export type ReportScope = 'organization' | 'department' | 'project' | 'feature' | 'agent';
+
+interface ScopeModelRow {
+  scope_id: string;
+  model: string;
+  cost_microcents: string;
+  total_events: string;
+  total_input_tokens: string;
+  total_output_tokens: string;
+}
 
 /**
  * Generate a chargeback report for a given period and scope.
@@ -22,10 +32,12 @@ export async function generateReport(
 
   const scopeColumn = getScopeColumn(scope);
 
+  // Totals and models from one query, so both are of the same moment.
   let sql = `
     SELECT
       ${scopeColumn} as scope_id,
-      SUM(cost_cents) as total_cost_cents,
+      model,
+      SUM(cost_microcents) as cost_microcents,
       COUNT(*) as total_events,
       SUM(input_tokens) as total_input_tokens,
       SUM(output_tokens) as total_output_tokens
@@ -40,48 +52,30 @@ export async function generateReport(
     params.push(scopeId);
   }
 
-  sql += ` GROUP BY ${scopeColumn} ORDER BY total_cost_cents DESC`;
+  sql += ` GROUP BY ${scopeColumn}, model`;
 
-  const result = await query<{
-    scope_id: string;
-    total_cost_cents: string;
-    total_events: string;
-    total_input_tokens: string;
-    total_output_tokens: string;
-  }>(sql, params);
+  const result = await query<ScopeModelRow>(sql, params);
 
-  // Get model breakdown for each scope
-  const lineItems: ChargebackLineItem[] = [];
+  const byScope = new Map<string, ScopeModelRow[]>();
   for (const row of result.rows) {
-    const modelResult = await query<{
-      model: string;
-      model_cost: string;
-    }>(
-      `SELECT model, SUM(cost_cents) as model_cost
-       FROM cost_events
-       WHERE ${scopeColumn} = $1
-         AND created_at >= $2::date
-         AND created_at < ($3::date + interval '1 day')
-       GROUP BY model`,
-      [row.scope_id, periodStart, periodEnd],
-    );
-
-    const modelBreakdown: Record<string, number> = {};
-    for (const m of modelResult.rows) {
-      modelBreakdown[m.model] = parseInt(m.model_cost, 10);
-    }
-
-    lineItems.push({
-      scope_type: scope,
-      scope_id: row.scope_id,
-      scope_name: row.scope_id, // Could be enriched with display names
-      total_cost_cents: parseInt(row.total_cost_cents, 10),
-      total_events: parseInt(row.total_events, 10),
-      total_input_tokens: parseInt(row.total_input_tokens, 10),
-      total_output_tokens: parseInt(row.total_output_tokens, 10),
-      model_breakdown: modelBreakdown,
-    });
+    const rows = byScope.get(row.scope_id);
+    if (rows) rows.push(row);
+    else byScope.set(row.scope_id, [row]);
   }
+
+  const exactCost = (rows: ScopeModelRow[]) => rows.reduce((s, r) => s + BigInt(r.cost_microcents), 0n);
+  const lineItems: ChargebackLineItem[] = [...byScope]
+    .sort(([, x], [, y]) => (exactCost(y) > exactCost(x) ? 1 : exactCost(y) < exactCost(x) ? -1 : 0))
+    .map(([id, rows]) => ({
+      scope_type: scope,
+      scope_id: id,
+      scope_name: id, // Could be enriched with display names
+      total_cost_cents: wholeCents(rows.map((r) => r.cost_microcents)),
+      total_events: rows.reduce((s, r) => s + parseInt(r.total_events, 10), 0),
+      total_input_tokens: rows.reduce((s, r) => s + parseInt(r.total_input_tokens, 10), 0),
+      total_output_tokens: rows.reduce((s, r) => s + parseInt(r.total_output_tokens, 10), 0),
+      model_breakdown: Object.fromEntries(rows.map((r) => [r.model, wholeCents([r.cost_microcents])])),
+    }));
 
   const generationMs = Math.round(performance.now() - startTime);
 
@@ -91,7 +85,7 @@ export async function generateReport(
     period_end: periodEnd,
     line_items: lineItems,
     summary: {
-      total_cost_cents: lineItems.reduce((s, i) => s + i.total_cost_cents, 0),
+      total_cost_cents: wholeCents(result.rows.map((r) => r.cost_microcents)),
       total_events: lineItems.reduce((s, i) => s + i.total_events, 0),
       total_savings_cents: 0, // Populated from cache savings
     },

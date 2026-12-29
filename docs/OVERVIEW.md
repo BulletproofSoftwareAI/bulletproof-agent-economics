@@ -13,7 +13,7 @@ WebSocket** on port `8097`, and ships a **Vite/React dashboard**.
 
 | Capability | Summary |
 |-----------|---------|
-| **Metering** | Every metered action (`llm_call`, `tool_use`, `external_api`, `cache_hit`) becomes one row in `cost_events` — tokens × model pricing, always in **integer cents**. Ledger aggregates roll up per agent / session / project / feature / department / organization. |
+| **Metering** | Every metered action (`llm_call`, `tool_use`, `external_api`, `cache_hit`) becomes one row in `cost_events` — tokens × model pricing, in **integer cents** plus the exact cost in micro-cents. Totals add up the exact cost and round down once, so many calls under a cent count. Ledger aggregates roll up per agent / session / project / feature / department / organization. |
 | **Budget monitoring** | A monthly cap per project, compared after each cost event with graduated thresholds (monitor / warn / throttle / pause). The resulting action (`ALLOW`, `DOWNGRADE`, `THROTTLE`, `BLOCK`) is reported over the WebSocket and the audit bus; it is advisory and blocks nothing. |
 | **Model routing** | Heuristic complexity classifier recommends a model tier (haiku / sonnet / opus and others) by estimated tokens, file count, tool-call count, diff size, and reasoning need. Manual overrides are recorded in the routing history (they do not change later recommendations). |
 | **Chargeback** | Chargeback reports per project / agent / department / organization for a date range (JSON or CSV). |

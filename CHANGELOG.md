@@ -6,7 +6,18 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+### Before you upgrade
+- **Stop every API instance of the earlier version, run the migrations, then start the new ones.**
+  Do not run both versions at the same time: what an earlier version rounds away is missing from the
+  ledger and the budgets. Migration 012 makes the `daily_cost_summary` view again; grants, indexes
+  and views you added to it need attention first. See `docs/ADMINISTRATOR.md`, "Calls under one cent".
+- **The Redis account needs `EVAL`.** The project spend is now updated by a script. If your account's
+  commands are restricted, allow it first; otherwise the budget spend stays where it is.
+
 ### Added
+- The chargeback export has two more columns at the end: `cost_microcents`, the exact cost of the
+  row, and `report_total_cost_cents`, the total of the export, the same on every row.
+- `daily_cost_summary` has one more column, `total_cost_microcents` (migration 012).
 - **`GET /health` in the suite's `health/v1` shape** (bulletproof-marketplace
   `contracts/health-v1.md`). The catalog already names `/health` for this service; until now
   only `/economics/health` existed. Both paths give the same answer: `contract`, `name`,
@@ -22,6 +33,25 @@ All notable changes to this project are documented here. Versions follow
   older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
   `ok` value when healthy and can now also be `degraded` or `down`.
 - The startup log names `GET /health`.
+- `cost_ledger` rows in API answers have one more field, `cost_rest_microcents` (migration 011).
+
+### Fixed
+- **Many calls under one cent now count.** Each call was rounded down to whole cents before it was
+  added to the ledger, the project budget and the reports, so 200 calls of 0.255 cents added up to 0.
+  They now add up to 51 cents: totals are summed from the exact cost and rounded down once. Field
+  names and units are the same. Existing ledger rows, Redis counters and caps keep their values;
+  what was rounded away before is not added to them. Budgets of projects with many small calls rise
+  faster than before and can reach their thresholds. The trends forecast, the live cost rate and
+  `daily_cost_summary` use the exact cost too. What still counts whole cents per event is listed in
+  `docs/ADMINISTRATOR.md`, "Calls under one cent".
+- The ROI ratio is worked out from the exact cost, not from whole cents: a feature that cost less than
+  one cent had a ratio of 0. `roi_calculations.roi_ratio` could not hold a ratio of 10,000 or more,
+  which a feature that cost a few cents reaches (migration 013).
+- A budget or live update that Redis refuses is logged. It was dropped without a word.
+- A stored chargeback report reads its totals and its models in one query. An event recorded in
+  between could be in one and not in the other.
+- The README said `compose.yaml` pins the images of the release you pulled. At a release's own tag
+  it does not, and the README now says so.
 
 ## 1.1.8 — 2026-12-11
 

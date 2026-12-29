@@ -6,6 +6,7 @@
 import { Router } from 'express';
 import { query } from '../../database.js';
 import { authMiddleware } from '../middleware/auth.js';
+import { wholeCents } from '../../metering/cost-calculator.js';
 
 const router = Router();
 
@@ -33,14 +34,15 @@ router.get('/chargeback', authMiddleware, async (req, res) => {
     const sql = `
       SELECT
         ${scopeType === 'project' ? 'project_id' : scopeType === 'agent' ? 'agent_id' : scopeType === 'department' ? 'department_id' : 'organization_id'} as scope_id,
-        SUM(cost_cents) as total_cost_cents,
+        div(SUM(cost_microcents), 1000000)::bigint as total_cost_cents,
+        SUM(cost_microcents) as total_cost_microcents,
         COUNT(*) as total_events,
         SUM(input_tokens) as total_input_tokens,
         SUM(output_tokens) as total_output_tokens,
         jsonb_object_agg(DISTINCT model, cost_per_model) as model_breakdown
       FROM (
         SELECT *,
-          SUM(cost_cents) OVER (PARTITION BY model, ${scopeType === 'project' ? 'project_id' : scopeType === 'agent' ? 'agent_id' : scopeType === 'department' ? 'department_id' : 'organization_id'}) as cost_per_model
+          div(SUM(cost_microcents) OVER (PARTITION BY model, ${scopeType === 'project' ? 'project_id' : scopeType === 'agent' ? 'agent_id' : scopeType === 'department' ? 'department_id' : 'organization_id'}), 1000000)::bigint as cost_per_model
         FROM cost_events
         WHERE created_at >= $1::date AND created_at < ($2::date + interval '1 day')
       ) sub
@@ -63,7 +65,7 @@ router.get('/chargeback', authMiddleware, async (req, res) => {
     }));
 
     const summary = {
-      total_cost_cents: lineItems.reduce((s, i) => s + i.total_cost_cents, 0),
+      total_cost_cents: wholeCents(result.rows.map((r) => r.total_cost_microcents)),
       total_events: lineItems.reduce((s, i) => s + i.total_events, 0),
       total_savings_cents: 0,
     };
@@ -89,21 +91,24 @@ router.get('/chargeback/export', authMiddleware, async (req, res) => {
     const endDate = (req.query.end as string) ?? new Date().toISOString().split('T')[0];
 
     const result = await query(
-      `SELECT project_id, agent_id, model, SUM(cost_cents) as cost_cents,
+      `SELECT project_id, agent_id, model, div(SUM(cost_microcents), 1000000)::bigint as cost_cents,
               COUNT(*) as events, SUM(input_tokens) as input_tokens,
-              SUM(output_tokens) as output_tokens
+              SUM(output_tokens) as output_tokens,
+              SUM(cost_microcents) as cost_microcents,
+              div(SUM(SUM(cost_microcents)) OVER (), 1000000)::bigint as report_total_cost_cents
        FROM cost_events
        WHERE created_at >= $1::date AND created_at < ($2::date + interval '1 day')
        GROUP BY project_id, agent_id, model
-       ORDER BY cost_cents DESC`,
+       ORDER BY SUM(cost_microcents) DESC`,
       [startDate, endDate],
     );
 
     if (format === 'csv') {
-      const header = 'project_id,agent_id,model,cost_cents,events,input_tokens,output_tokens\n';
+      const header = 'project_id,agent_id,model,cost_cents,events,input_tokens,output_tokens,cost_microcents,report_total_cost_cents\n';
       const rows = result.rows
         .map((r) =>
-          [r.project_id, r.agent_id, r.model, r.cost_cents, r.events, r.input_tokens, r.output_tokens]
+          [r.project_id, r.agent_id, r.model, r.cost_cents, r.events, r.input_tokens, r.output_tokens,
+            r.cost_microcents, r.report_total_cost_cents]
             .map(csvCell)
             .join(','),
         )
