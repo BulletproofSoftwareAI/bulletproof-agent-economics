@@ -176,7 +176,7 @@ and issuer `agent-economics`.
 ### Budget thresholds (monitoring only)
 
 A project cap is set with `PUT /economics/projects/:id/budget` and applies to
-the project's spend in the current calendar month (in the time zone of the database session). Spend is counted in
+the project's spend in the current calendar month (UTC). Spend is counted in
 Redis, one key per month, so a new month starts at 0. After each cost event is
 recorded, the service compares the month's spend with the cap using these
 thresholds (the same for every project):
@@ -289,9 +289,6 @@ in whole cents, rounded down once:
 - Do not add up rounded rows: each has lost up to one cent. The chargeback export and
   `daily_cost_summary` have the exact cost of each row as well (`cost_microcents`,
   `total_cost_microcents`), and the export has the total in `report_total_cost_cents`.
-
-The month of an event, in the ledger and in Redis, is that of its own time, in the time zone of the
-database session (UTC with `compose.yaml`). Existing rows and counters go on as they are.
 
 Upgrade: stop every API instance of the earlier version, run the migrations, then start the new
 ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds

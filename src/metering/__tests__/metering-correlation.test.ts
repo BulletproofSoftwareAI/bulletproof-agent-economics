@@ -31,14 +31,14 @@ vi.hoisted(() => {
 // --- Mock the Postgres layer --------------------------------------------------
 // transaction(fn) runs fn with a mock PoolClient. We capture every client.query
 // call so tests can inspect the cost_events INSERT and its bound params.
-const clientQuery = vi.fn().mockResolvedValue({ rows: [{ month: '2026-10' }], rowCount: 1 });
+const clientQuery = vi.fn().mockResolvedValue({ rows: [], rowCount: 0 });
 
 vi.mock('../../database.js', () => ({
   transaction: vi.fn(async (fn: (client: unknown) => Promise<unknown>) => {
     const client = { query: clientQuery };
     return fn(client);
   }),
-  query: vi.fn().mockResolvedValue({ rows: [{ month: '2026-10' }], rowCount: 1 }),
+  query: vi.fn().mockResolvedValue({ rows: [], rowCount: 0 }),
 }));
 
 // --- Mock Redis ---------------------------------------------------------------
@@ -123,7 +123,7 @@ beforeEach(() => {
   delete process.env.CLAUDE_CORRELATION_ID;
 
   clientQuery.mockClear();
-  clientQuery.mockResolvedValue({ rows: [{ month: '2026-10' }], rowCount: 1 });
+  clientQuery.mockResolvedValue({ rows: [], rowCount: 0 });
   pipelineStub.incrby.mockClear();
   pipelineStub.zadd.mockClear();
   pipelineStub.publish.mockClear();

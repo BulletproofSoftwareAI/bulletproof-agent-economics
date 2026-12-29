@@ -75,8 +75,7 @@ npx vitest run         # tests
 > `TEST_DATABASE_URL` points at a disposable database that already has every
 > migration applied (`DATABASE_URL=<that database> npm run migrate` first); on
 > an empty database the 008 test fails. The sub-cent spend test also needs
-> `TEST_REDIS_URL`, a disposable Redis or Valkey, and so does the month boundary test, which leaves
-> its rows, keys and clock schemas there. The spend script test needs only that: run it
+> `TEST_REDIS_URL`, a disposable Redis or Valkey. The spend script test needs only that: run it
 > after any change to a Redis script in `src/budget/budget-state.ts`. The Event Router
 > integration test is skipped unless `EVENT_ROUTER_URL` is set.
 

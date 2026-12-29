@@ -4,12 +4,10 @@
 // disposable server; no Postgres needed). Uses random ids and removes its keys.
 // =============================================================================
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomBytes } from 'node:crypto';
 
 const LIVE_REDIS = process.env.TEST_REDIS_URL;
-const MONTH = '2026-10';
-vi.mock('../../database.js', () => ({ query: async () => ({ rows: [{ month: '2026-10' }] }) }));
 
 describe.skipIf(!LIVE_REDIS)('project spend scripts, live Redis (env-gated)', () => {
   const id = randomBytes(6).toString('hex');
@@ -17,7 +15,7 @@ describe.skipIf(!LIVE_REDIS)('project spend scripts, live Redis (env-gated)', ()
   let redisModule: typeof import('../../redis.js');
 
   const keys = (project: string) => {
-    const spent = budget.projectSpendKey(`${project}-${id}`, MONTH);
+    const spent = budget.projectSpendKey(`${project}-${id}`);
     return [spent, budget.spendRestKey(spent)];
   };
   // EVAL runs the fixed Lua text on the Redis server; no JavaScript is evaluated.

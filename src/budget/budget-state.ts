@@ -3,22 +3,16 @@
 // Atomic operations for concurrent budget checks.
 // =============================================================================
 
-import { query } from '../database.js';
 import { getRedis } from '../redis.js';
 
-/** The current month (YYYY-MM) as the ledger has it: in the time zone of the database session. */
-export async function currentMonth(): Promise<string> {
-  const { rows } = await query<{ month: string }>(`SELECT to_char(NOW(), 'YYYY-MM') AS month`);
-  return rows[0].month;
-}
-
 /**
- * Redis key for a project's spend in one calendar month (YYYY-MM).
+ * Redis key for a project's spend in the current calendar month (UTC).
  * Project caps are monthly, like the cost_ledger the dashboard reads; one key
  * per month means a new month starts at 0. The key used to be a single
  * lifetime counter with no TTL and no reset.
  */
-export function projectSpendKey(projectId: string, month: string): string {
+export function projectSpendKey(projectId: string, now: Date = new Date()): string {
+  const month = now.toISOString().slice(0, 7); // YYYY-MM
   return `budget:project:${projectId}:${month}:spent_cents`;
 }
 
@@ -67,7 +61,7 @@ export interface BudgetSnapshot {
 export async function getProjectBudget(projectId: string): Promise<BudgetSnapshot> {
   const redis = getRedis();
   const [spentRaw, capRaw] = await redis.mget(
-    projectSpendKey(projectId, await currentMonth()),
+    projectSpendKey(projectId),
     `budget:project:${projectId}:cap_cents`,
   );
   const spent = parseInt(spentRaw ?? '0', 10);
@@ -125,7 +119,7 @@ export async function setAgentSessionBudgetCap(
  * no reset: each month has its own key (projectSpendKey).
  */
 export async function resetProjectBudgetSpend(projectId: string): Promise<void> {
-  const spent = projectSpendKey(projectId, await currentMonth());
+  const spent = projectSpendKey(projectId);
   await getRedis().eval(RESET_SPEND_SCRIPT, 2, spent, spendRestKey(spent), PROJECT_SPEND_TTL_SECONDS);
 }
 

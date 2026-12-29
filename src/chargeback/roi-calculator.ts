@@ -52,6 +52,8 @@ export async function computeROI(
   const roiRatio = aiMicroCents > 0n
     ? (BigInt(estimatedManualCents) * 20_000_000_000n + aiMicroCents) / (2n * aiMicroCents)
     : 0n;
+  // As text: a large ratio has more digits than a JavaScript number holds
+  const roiRatioText = `${roiRatio}e-4`;
 
   const roi: ROICalculation = {
     feature_id: featureId,
@@ -61,7 +63,7 @@ export async function computeROI(
     estimated_story_points: storyPoints,
     estimated_manual_hours: estimatedManualHours,
     estimated_manual_cents: estimatedManualCents,
-    roi_ratio: Number(roiRatio) / 10000, // 4 decimal places
+    roi_ratio: Number(roiRatioText), // 4 decimal places
   };
 
   // Upsert to database
@@ -86,7 +88,7 @@ export async function computeROI(
       config.roiDeveloperRateCentsPerHour,
       estimatedManualHours,
       estimatedManualCents,
-      `${roiRatio}e-4`, // as text: a large ratio has more digits than a JavaScript number holds
+      roiRatioText,
     ],
   );
 

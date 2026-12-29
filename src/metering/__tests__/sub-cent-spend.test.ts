@@ -97,7 +97,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     await admin.query(
       `INSERT INTO cost_ledger (scope_type, scope_id, total_cost_cents, total_events, budget_spent_cents, period_start)
        VALUES ('project', $1, 500, 9, 500, date_trunc('month', NOW()))`, [project]);
-    await redisModule.getRedis().set(budget.projectSpendKey(project, await budget.currentMonth()), '500');
+    await redisModule.getRedis().set(budget.projectSpendKey(project), '500');
     await budget.setProjectBudgetCap(project, 1000);
 
     for (const f of files.filter((name) => name >= '011')) {
@@ -143,7 +143,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
       expect(await ledger(scope, scopeId), scope).toEqual({ total: '51', spent: '51', events: 200, rest: '0' });
     }
     expect(await budget.getProjectBudget(project)).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
-    const key = budget.projectSpendKey(project, await budget.currentMonth());
+    const key = budget.projectSpendKey(project);
     expect(await redisModule.getRedis().ttl(key)).toBeGreaterThan(31 * 86400);
   });
 
@@ -189,12 +189,14 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
                                 output_tokens, cost_cents, cost_microcents, latency_ms, routed_tier)
        VALUES (gen_random_uuid(), 'llm_call', $1, 's', $2, $3, 'm', 0, 0, 0, 31, 1, 'haiku')`,
       [roi.agent_id, roi.project_id, roi.feature_id]);
-    const { computeROI } = await import('../../chargeback/roi-calculator.js');
+    const { computeROI, getProjectROI } = await import('../../chargeback/roi-calculator.js');
     for (let i = 0; i < 2; i++) { // a new row, and the same row again
       await computeROI(roi.feature_id, roi.project_id, 1000);
       expect((await admin.query('SELECT roi_ratio::text AS r FROM roi_calculations WHERE feature_id = $1', [roi.feature_id])).rows)
         .toEqual([{ r: '1935483870967.7419' }]); // 60,000,000 cents / 31 micro-cents
     }
+    const { roi_ratio } = await computeROI(roi.feature_id, roi.project_id, 471);
+    expect([roi_ratio, (await getProjectROI(roi.project_id))[0].roi_ratio]).toEqual([911_612_903_225.8065, 911_612_903_225.8065]);
     await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
   });
 
@@ -223,7 +225,7 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
   it('whole cents an older version added in between are kept', async () => {
     const old = `${project}-old`;
     await record(4, { project_id: old, agent_id: `d-${id}` }); // 1.02 cents
-    await redisModule.getRedis().incrby(budget.projectSpendKey(old, await budget.currentMonth()), 5);
+    await redisModule.getRedis().incrby(budget.projectSpendKey(old), 5);
     await admin.query(
       `UPDATE cost_ledger SET total_cost_cents = total_cost_cents + 5, budget_spent_cents = budget_spent_cents + 5
         WHERE scope_type = 'project' AND scope_id = $1`, [old]);
