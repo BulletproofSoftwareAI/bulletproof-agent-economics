@@ -41,8 +41,8 @@ itself queries nothing.
 HTTP 200 for `ok` and `degraded`, 503 for `down`, with `Cache-Control: no-store`.
 The older fields stay: `service`, `timestamp` and `audit_forwarder` (the forwarder's
 full status). Before health/v1 the route always answered 200; it now answers 503 while
-the database is unreachable, so the compose healthcheck reports the container unhealthy
-then.
+the `database` check is `down`, and with the 1.2.0 image the compose healthcheck then reports
+the container unhealthy. The route does not ask the database itself, so an outage can show late.
 
 ### Live metrics (dashboard feed)
 

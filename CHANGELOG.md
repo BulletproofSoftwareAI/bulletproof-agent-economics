@@ -4,7 +4,11 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /health` reports it.
 
-## Unreleased
+## 1.2.0 — 2026-12-29
+
+Calls that cost less than one cent now count in the ledger, the budgets and the reports, and
+`GET /health` answers in the suite's `health/v1` shape. Three database migrations (011 to 013):
+read "Before you upgrade" first.
 
 ### Before you upgrade
 - **Stop every API instance of the earlier version, run the migrations, then start the new ones.**
@@ -28,12 +32,23 @@ All notable changes to this project are documented here. Versions follow
   `src/api/routes/__tests__/health-v1.test.ts`.
 
 ### Changed
-- **Health answers 503 while the database is unreachable** (it always answered 200). The
-  compose healthcheck therefore reports the container unhealthy while Postgres is down. The
-  older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
-  `ok` value when healthy and can now also be `degraded` or `down`.
+- **Health answers 503 after a query or the connection pool failed to reach the database**, until a
+  query succeeds again (it always answered 200). The route does not ask the database itself, so an
+  outage can show late. With the 1.2.0 image the compose healthcheck then reports the container
+  unhealthy. The older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps
+  its `ok` value when healthy and can now also be `degraded` or `down`.
 - The startup log names `GET /health`.
 - `cost_ledger` rows in API answers have one more field, `cost_rest_microcents` (migration 011).
+- **`helmet` 8.3.0 → 9.0.0** (#80), a major version. The security headers this service sends are
+  the same: both versions gave identical headers with the options in `src/api/server.ts`.
+- **Runtime dependencies:** `express-rate-limit` 8.7.5 → 8.7.6 (#87), `ioredis` 6.1.0 → 6.1.1
+  (#78), `nodemailer` 10.6.1 → 10.6.5 (#76), `ws` 8.23.1 → 8.23.2 (#88) and the transitive
+  `semver` 7.7.4 → 7.8.6 (#84). `npm audit --omit=dev` reports 0 vulnerabilities at the root and
+  in `src/dashboard` (2026-12-29).
+- `compose.yaml` pulls the 1.1.8 images (#75). It names them until the 1.2.0 images are published
+  and pinned.
+- Development dependencies: `@types/node` 22.20.8 (#90); dashboard `vite` 8.4.2 (#77) and
+  `@vitejs/plugin-react` 6.3.1 (#79).
 
 ### Fixed
 - **Many calls under one cent now count.** Each call was rounded down to whole cents before it was
@@ -52,6 +67,18 @@ All notable changes to this project are documented here. Versions follow
   between could be in one and not in the other.
 - The README said `compose.yaml` pins the images of the release you pulled. At a release's own tag
   it does not, and the README now says so.
+
+### CI
+- **`.github/workflows/release-notes.yml`** keeps the release pages in step with this file: a pull
+  request with a new version needs a dated section here (#93).
+- Pull requests that change only docs or media skip the builds and tests (#83).
+- CodeQL Action v4.39.5 → v4.39.7 (#86), `actions/setup-node` 7.1.0 → 7.2.0 (#71).
+
+### Documentation
+- The compose health check in the docs matches the 1.1.8 images, and the media are dated (#92). The
+  README infographic is regenerated (#82).
+- `docs/SBOM.md` and `docs/agent-economics.cyclonedx.json` regenerated for 1.2.0; the `/health`
+  example in `docs/INSTALL.md` reads 1.2.0.
 
 ## 1.1.8 — 2026-12-11
 

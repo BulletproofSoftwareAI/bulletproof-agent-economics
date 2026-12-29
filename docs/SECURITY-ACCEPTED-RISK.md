@@ -1,9 +1,9 @@
 # Accepted security risk — container images — bulletproof-agent-economics
 
-Generated 2026-12-11 from `trivy image --severity HIGH,CRITICAL` (Trivy 0.69.1) on the
-three release images, one run per image and platform (linux/amd64 and linux/arm64, each built with
-`--no-cache --pull`), merged here. Release 1.1.8. The results for 1.1.0 (2026-10-29) and 1.1.7 (2026-11-28)
-were the same. The release workflow's own trivy scan of the amd64 image gates every release as well.
+Generated 2026-12-29 from `trivy image --severity HIGH,CRITICAL` (Trivy 0.69.1) on the
+three images built from the 1.2.0 source before publishing, one run per image and platform (linux/amd64 and linux/arm64, each built with
+`--no-cache --pull`), merged here. Release 1.2.0. The results for 1.1.0 (2026-10-29), 1.1.7 (2026-11-28)
+and 1.1.8 (2026-12-11) were the same. The release workflow's own trivy scan of the amd64 image gates every release as well.
 
 These tables list HIGH/CRITICAL findings in **base operating-system packages for which the distribution has
 published no fixed version**. They cannot be removed by upgrading. They are accepted until a fix ships;
@@ -11,7 +11,7 @@ rebuilding the image picks the fix up automatically (each Dockerfile runs `apk u
 time). Any vulnerability that HAS a fix, and any vulnerability in an application (language) dependency, blocks
 a release instead and is never listed here.
 
-**Result for 1.1.8: nothing is accepted and nothing blocks.** All three images scan with 0 HIGH and
+**Result for 1.2.0: nothing is accepted and nothing blocks.** All three images scan with 0 HIGH and
 0 CRITICAL findings on both platforms.
 
 | Image | Build | Base OS (as reported by Trivy) | Accepted (amd64 / arm64) | Blockers |
