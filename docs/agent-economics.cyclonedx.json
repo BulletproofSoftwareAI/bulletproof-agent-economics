@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:a29b7ca5-9053-4cf2-b84e-b0e139b268dd",
+  "serialNumber": "urn:uuid:808cda65-f054-47fe-b512-6bf854bc7ed5",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-11T08:39:35.934Z",
+    "timestamp": "2026-12-29T05:01:35.273Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.1.8",
+      "bom-ref": "agent-economics@1.2.0",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.1.8",
+      "version": "1.2.0",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.1.8",
+      "purl": "pkg:npm/agent-economics@1.2.0",
       "properties": [],
       "externalReferences": []
     }
@@ -699,19 +699,19 @@
       ]
     },
     {
-      "bom-ref": "express-rate-limit@8.7.5",
+      "bom-ref": "express-rate-limit@8.7.6",
       "type": "library",
       "name": "express-rate-limit",
-      "version": "8.7.5",
+      "version": "8.7.6",
       "scope": "required",
       "author": "Nathan Friedly",
       "description": "Basic IP rate-limiting middleware for Express. Use to limit repeated requests to public APIs and/or endpoints such as password reset.",
-      "purl": "pkg:npm/express-rate-limit@8.7.5",
+      "purl": "pkg:npm/express-rate-limit@8.7.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/express-rate-limit/-/express-rate-limit-8.7.5.tgz"
+          "url": "https://registry.npmjs.org/express-rate-limit/-/express-rate-limit-8.7.6.tgz"
         },
         {
           "type": "vcs",
@@ -725,7 +725,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "c22fafdfc731d84a83d099e113f7bbe28e6d16a29650e00f149220c848aa27cbf630da68380037908da15d8388f9833e1c4e72a9b740955c66d86a8e21e60e80"
+          "content": "74984e115abae69906743bccd6cc3fc3c15b6530becef6df2b9dec5bfef05cb9c868dc3aa7d943f51e63cfced3d5703238aaf153c2020e589b5bd56f959f69e1"
         }
       ],
       "licenses": [
@@ -978,19 +978,19 @@
       ]
     },
     {
-      "bom-ref": "helmet@8.3.0",
+      "bom-ref": "helmet@9.0.0",
       "type": "library",
       "name": "helmet",
-      "version": "8.3.0",
+      "version": "9.0.0",
       "scope": "required",
       "author": "Adam Baldwin <adam@npmjs.com> (https://evilpacket.net)",
       "description": "help secure Express/Connect apps with various HTTP headers",
-      "purl": "pkg:npm/helmet@8.3.0",
+      "purl": "pkg:npm/helmet@9.0.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/helmet/-/helmet-8.3.0.tgz"
+          "url": "https://registry.npmjs.org/helmet/-/helmet-9.0.0.tgz"
         },
         {
           "type": "vcs",
@@ -1008,7 +1008,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "420a626b0b374a6df402ff046a1eac8cc0996708e506ef84ebcae1a42581b2163595bd3d1ed2f08f91af897d0ec90227fae9544b4897d00c4de67ded2d9cf3d7"
+          "content": "a9407b3ac23edd4d3109260b259135d13c08c06f88f3b5ad25852149cfc0fee12258c616f32e36e44cbc38e0e76579be3fc582afca9db5610c1e71f60ff6e07e"
         }
       ],
       "licenses": [
@@ -1117,19 +1117,19 @@
       ]
     },
     {
-      "bom-ref": "ioredis@6.1.0",
+      "bom-ref": "ioredis@6.1.1",
       "type": "library",
       "name": "ioredis",
-      "version": "6.1.0",
+      "version": "6.1.1",
       "scope": "required",
       "author": "Zihua Li <i@zihua.li> (http://zihua.li)",
       "description": "A robust, performance-focused and full-featured Redis client for Node.js.",
-      "purl": "pkg:npm/ioredis@6.1.0",
+      "purl": "pkg:npm/ioredis@6.1.1",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/ioredis/-/ioredis-6.1.0.tgz"
+          "url": "https://registry.npmjs.org/ioredis/-/ioredis-6.1.1.tgz"
         },
         {
           "type": "vcs",
@@ -1139,7 +1139,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d28a16528c4489611c080d05141b260a76079e38858163d0c00d78e0dc694332c85645b6d095230282ad320fbbb29167fba38023af17c2970b706296e717b850"
+          "content": "68b2d7a16fe1853cac5f70760c585545949a276279f3158387b67de84cafa61f2c61023b4c14f34367a647b76a7473bedbe2697d526eb79cda5c760525046155"
         }
       ],
       "licenses": [
@@ -1710,19 +1710,19 @@
       ]
     },
     {
-      "bom-ref": "nodemailer@10.6.1",
+      "bom-ref": "nodemailer@10.6.5",
       "type": "library",
       "name": "nodemailer",
-      "version": "10.6.1",
+      "version": "10.6.5",
       "scope": "required",
       "author": "Andris Reinman",
       "description": "Easy as cake e-mail sending from your Node.js applications",
-      "purl": "pkg:npm/nodemailer@10.6.1",
+      "purl": "pkg:npm/nodemailer@10.6.5",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.6.1.tgz"
+          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.6.5.tgz"
         },
         {
           "type": "vcs",
@@ -1740,7 +1740,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "77b91f15f4bfb51e0071af9206f45a43e31728dbfb77626245ee53c5a45c153fe460c8781863e75bd68a92c4c812fc846c0eddffb1d8584e183c3107c73263fe"
+          "content": "d5d7438c500894ccd466ff14dd27e2f1a8c97adac93f51814c33366fa57a2b3f68a2d0dcbae87fda11f9939f6cdd6dbbafafde8300045378bca1bf5da0d884fe"
         }
       ],
       "licenses": [
@@ -2304,19 +2304,19 @@
       ]
     },
     {
-      "bom-ref": "semver@7.7.4",
+      "bom-ref": "semver@7.8.6",
       "type": "library",
       "name": "semver",
-      "version": "7.7.4",
+      "version": "7.8.6",
       "scope": "required",
       "author": "GitHub Inc.",
       "description": "The semantic version parser used by npm.",
-      "purl": "pkg:npm/semver@7.7.4",
+      "purl": "pkg:npm/semver@7.8.6",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/semver/-/semver-7.7.4.tgz"
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
         },
         {
           "type": "vcs",
@@ -2326,7 +2326,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "bc5282d8812d427561a53efc875629f30cf0adff0233e33328c1c62597c1b738593727111675ec1e4e84e53c4892432c80d4bb99d5f700607bc7640cd9d8b894"
+          "content": "f65a52494e0c972de6aedaeec0bb3578b2bafa0cdbcea78117044d8c88c4fbd2ee0e959d61cb6b4254377a3d489608bb8249e9b134673e82cff03a421ea1c827"
         }
       ],
       "licenses": [
@@ -2668,19 +2668,19 @@
       ]
     },
     {
-      "bom-ref": "ws@8.23.1",
+      "bom-ref": "ws@8.23.2",
       "type": "library",
       "name": "ws",
-      "version": "8.23.1",
+      "version": "8.23.2",
       "scope": "required",
       "author": "Einar Otto Stangvik <einaros@gmail.com> (http://2x.io)",
       "description": "Simple to use, blazing fast and thoroughly tested websocket client and server for Node.js",
-      "purl": "pkg:npm/ws@8.23.1",
+      "purl": "pkg:npm/ws@8.23.2",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/ws/-/ws-8.23.1.tgz"
+          "url": "https://registry.npmjs.org/ws/-/ws-8.23.2.tgz"
         },
         {
           "type": "vcs",
@@ -2694,7 +2694,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d6bcd60d237434e8b7b69c201ec404c63591a0a506b630a427681945a691b738582dba0ccad388f698fd3d4ef20a0637edabaa75de0ec8ba1f6436e47ae6663c"
+          "content": "93c65cec7b2aa513876caa501ca2ebc219b10a3b508e29d068cd3ef4a4e632fc25fa42af2ca4b70d95af25870155c7356d15f4968f53d33815c2699c950f55ee"
         }
       ],
       "licenses": [
@@ -2750,17 +2750,17 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.1.8",
+      "ref": "agent-economics@1.2.0",
       "dependsOn": [
         "cors@2.8.6",
         "express@5.3.0",
-        "express-rate-limit@8.7.5",
-        "helmet@8.3.0",
-        "ioredis@6.1.0",
+        "express-rate-limit@8.7.6",
+        "helmet@9.0.0",
+        "ioredis@6.1.1",
         "jsonwebtoken@9.0.3",
-        "nodemailer@10.6.1",
+        "nodemailer@10.6.5",
         "pg@8.23.1",
-        "ws@8.23.1",
+        "ws@8.23.2",
         "zod@4.6.7"
       ]
     },
@@ -2899,7 +2899,7 @@
       ]
     },
     {
-      "ref": "express-rate-limit@8.7.5",
+      "ref": "express-rate-limit@8.7.6",
       "dependsOn": [
         "express@5.3.0",
         "debug@4.4.3",
@@ -2952,7 +2952,7 @@
       "dependsOn": []
     },
     {
-      "ref": "helmet@8.3.0",
+      "ref": "helmet@9.0.0",
       "dependsOn": []
     },
     {
@@ -2976,7 +2976,7 @@
       "dependsOn": []
     },
     {
-      "ref": "ioredis@6.1.0",
+      "ref": "ioredis@6.1.1",
       "dependsOn": [
         "@ioredis/commands@2.4.0",
         "debug@4.4.3",
@@ -3009,7 +3009,7 @@
         "lodash.isstring@4.0.1",
         "lodash.once@4.1.1",
         "ms@2.1.3",
-        "semver@7.7.4"
+        "semver@7.8.6"
       ]
     },
     {
@@ -3074,7 +3074,7 @@
       ]
     },
     {
-      "ref": "nodemailer@10.6.1",
+      "ref": "nodemailer@10.6.5",
       "dependsOn": []
     },
     {
@@ -3167,7 +3167,7 @@
       "dependsOn": []
     },
     {
-      "ref": "semver@7.7.4",
+      "ref": "semver@7.8.6",
       "dependsOn": []
     },
     {
@@ -3230,7 +3230,7 @@
       "dependsOn": []
     },
     {
-      "ref": "ws@8.23.1",
+      "ref": "ws@8.23.2",
       "dependsOn": []
     },
     {
