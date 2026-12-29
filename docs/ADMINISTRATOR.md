@@ -310,7 +310,7 @@ again in the same month, the project budget can count up to one cent from before
 Still in whole cents per event: the anomaly check (an agent whose calls all cost less than one cent
 has a baseline of 0 and is never reported), the agent session counter in Redis, and the `cost_cents` in
 audit and event-router messages. The low and high bounds of the trends forecast are an estimate, worked
-out in floating point: at an exact cent they can be one cent off.
+out in floating point: at or very near a whole cent they can be one cent off.
 
 ### Materialized view
 
