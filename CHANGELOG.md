@@ -32,9 +32,9 @@ read "Before you upgrade" first.
   `src/api/routes/__tests__/health-v1.test.ts`.
 
 ### Changed
-- **Health answers 503 while the database is unreachable** (it always answered 200). The
-  compose healthcheck therefore reports the container unhealthy while Postgres is down. The
-  older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
+- **Health answers 503 once a query could not reach the database**, until a query succeeds again
+  (it always answered 200). With the 1.2.0 image the compose healthcheck then reports the container
+  unhealthy. A service without traffic notices an outage only at its next query. The older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
   `ok` value when healthy and can now also be `degraded` or `down`.
 - The startup log names `GET /health`.
 - `cost_ledger` rows in API answers have one more field, `cost_rest_microcents` (migration 011).
