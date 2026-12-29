@@ -304,11 +304,13 @@ earlier versions rounded away, so for the month of the upgrade the ledger can be
 chargeback, which reads the exact cost of each event since migration 009. Budgets of projects with
 many small calls now rise faster and can reach their thresholds. To go back
 to an earlier version, stop every new instance first; it reads and adds whole cents, and the
-migrations can stay.
+migrations can stay. A spend reset there does not clear the part of a cent in Redis: if you upgrade
+again in the same month, the project budget can count up to one cent from before that reset.
 
 Still in whole cents per event: the anomaly check (an agent whose calls all cost less than one cent
 has a baseline of 0 and is never reported), the agent session counter in Redis, and the `cost_cents` in
-audit and event-router messages.
+audit and event-router messages. The low and high bounds of the trends forecast are an estimate, worked
+out in floating point: at an exact cent they can be one cent off.
 
 ### Materialized view
 
