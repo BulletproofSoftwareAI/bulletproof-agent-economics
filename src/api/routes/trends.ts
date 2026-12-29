@@ -18,6 +18,7 @@ router.get('/trends', authMiddleware, async (req, res) => {
       SELECT
         date_trunc('day', created_at)::date as date,
         div(SUM(cost_microcents), 1000000)::bigint as cost_cents,
+        SUM(cost_microcents) as cost_microcents,
         COUNT(*) as events
       FROM cost_events
       WHERE created_at >= NOW() - $1::interval`;
@@ -30,7 +31,9 @@ router.get('/trends', authMiddleware, async (req, res) => {
 
     sql += ` GROUP BY 1 ORDER BY 1`;
 
-    const result = await query<{ date: string; cost_cents: string; events: string }>(sql, params);
+    const result = await query<{ date: string; cost_cents: string; cost_microcents: string; events: string }>(
+      sql, params,
+    );
 
     const history = result.rows.map((r) => ({
       date: r.date,
@@ -38,8 +41,8 @@ router.get('/trends', authMiddleware, async (req, res) => {
       events: parseInt(r.events, 10),
     }));
 
-    // Simple linear regression forecast
-    const forecast = computeForecast(history);
+    // Daily mean and standard deviation, from the exact cost of each day
+    const forecast = computeForecast(result.rows.map((r) => BigInt(r.cost_microcents)));
 
     res.json({ history, forecast });
   } catch (err) {
@@ -47,14 +50,14 @@ router.get('/trends', authMiddleware, async (req, res) => {
   }
 });
 
-function computeForecast(history: Array<{ cost_cents: number }>): {
+function computeForecast(dailyMicroCents: bigint[]): {
   horizon_days: number;
   projected_total_cents: number;
   confidence_low_cents: number;
   confidence_high_cents: number;
   burn_rate_cents_per_day: number;
 } {
-  if (history.length < 3) {
+  if (dailyMicroCents.length < 3) {
     return {
       horizon_days: 14,
       projected_total_cents: 0,
@@ -64,24 +67,23 @@ function computeForecast(history: Array<{ cost_cents: number }>): {
     };
   }
 
-  // Calculate daily average and standard deviation
-  const costs = history.map((h) => h.cost_cents);
-  const sum = costs.reduce((a, b) => a + b, 0);
-  const avg = Math.floor(sum / costs.length);
-
-  const variance =
-    costs.reduce((acc, c) => acc + (c - avg) ** 2, 0) / costs.length;
-  const stddev = Math.floor(Math.sqrt(variance));
-
   const horizonDays = 14;
-  const projected = avg * horizonDays;
+  const days = dailyMicroCents.length;
+  const sum = dailyMicroCents.reduce((a, b) => a + b, 0n);
+  const perDays = BigInt(days) * 1_000_000n;
+  // Each figure is rounded down once, from the exact sum.
+  const projected = Number((sum * BigInt(horizonDays)) / perDays);
+
+  const avg = Number(sum) / days;
+  const variance = dailyMicroCents.reduce((acc, c) => acc + (Number(c) - avg) ** 2, 0) / days;
+  const band = Math.floor((Math.sqrt(variance) * horizonDays) / 1_000_000);
 
   return {
     horizon_days: horizonDays,
     projected_total_cents: projected,
-    confidence_low_cents: Math.max(0, projected - stddev * horizonDays),
-    confidence_high_cents: projected + stddev * horizonDays,
-    burn_rate_cents_per_day: avg,
+    confidence_low_cents: Math.max(0, projected - band),
+    confidence_high_cents: projected + band,
+    burn_rate_cents_per_day: Number(sum / perDays),
   };
 }
 

@@ -93,7 +93,7 @@ to the current calendar month (UTC). Stored defaults if omitted:
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/economics/chargeback` | token | Chargeback line items for a period. `?start=`, `?end=` (YYYY-MM-DD), `?scope=project\|agent\|department\|organization`. |
-| `GET` | `/economics/chargeback/export` | token | Same data as download. `?format=json\|csv`. CSV cells are quoted, and a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not run it. |
+| `GET` | `/economics/chargeback/export` | token | Same data as download. `?format=json\|csv`. CSV cells are quoted, and a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not run it. `cost_cents` is rounded down per row; `cost_microcents` is the exact cost (1 cent = 1,000,000), and `report_total_cost_cents` is the total of the whole export, the same on every row (do not add it up). |
 | `GET` | `/economics/roi/:feature_id` | token | Reads `roi_calculations` for a feature (404 if none). The service never writes that table, so this is 404 unless you insert rows yourself. |
 
 Chargeback counts every `cost_events` row, so the zero-cost rows written by

@@ -12,7 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { fakeAddSpend } from './fake-spend-script.js';
+import { fakeAddSpend, fakeResetSpend } from './fake-spend-script.js';
 
 const store = new Map<string, string>();
 const ttl = new Map<string, number>();
@@ -21,7 +21,7 @@ function makePipeline() {
   const ops: Array<() => void> = [];
   const p = {
     incrby(key: string, n: number) { ops.push(() => store.set(key, String(parseInt(store.get(key) ?? '0', 10) + n))); return p; },
-    eval(_s: string, _n: number, spent: string, rest: string, micro: number, seconds: number) { ops.push(() => fakeAddSpend(store, spent, rest, micro, seconds, ttl)); return p; },
+    eval(script: string, _n: number, spent: string, rest: string, micro: number, seconds: number) { ops.push(() => fakeAddSpend(script, store, spent, rest, micro, seconds, ttl)); return p; },
     expire(key: string, seconds: number) { ops.push(() => ttl.set(key, seconds)); return p; },
     zadd() { return p; },
     publish() { return p; },
@@ -35,6 +35,7 @@ const fakeRedis = {
   async get(key: string) { return store.get(key) ?? null; },
   async mget(...keys: string[]) { return keys.map((k) => store.get(k) ?? null); },
   async set(key: string, v: string) { store.set(key, v); return 'OK'; },
+  async eval(script: string, _n: number, spent: string, rest: string, seconds: number) { fakeResetSpend(script, store, spent, rest, seconds, ttl); },
   async zrangebyscore() { return []; },
   async zremrangebyscore() { return 0; },
 };
@@ -47,7 +48,7 @@ vi.mock('../../database.js', () => ({
 vi.mock('../event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
 
 const { MeteringEngine } = await import('../metering-engine.js');
-const { getProjectBudget, setProjectBudgetCap } = await import('../../budget/budget-state.js');
+const { getProjectBudget, resetProjectBudgetSpend, setProjectBudgetCap } = await import('../../budget/budget-state.js');
 const { default: liveRouter } = await import('../../api/routes/live.js');
 const { config } = await import('../../config.js');
 
@@ -101,6 +102,16 @@ describe('project budget spend is per calendar month', () => {
       await engine.recordCostEvent({ ...event('p4'), routed_tier: 'haiku', input_tokens: 750, output_tokens: 360 });
     }
     expect(await getProjectBudget('p4')).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
+  });
+
+  it('a reset clears the spend and the part of a cent in one step', async () => {
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
+    const engine = new MeteringEngine();
+    const call = { ...event('p5'), routed_tier: 'haiku' as const, input_tokens: 750, output_tokens: 360 };
+    for (let i = 0; i < 7; i++) await engine.recordCostEvent(call); // 1.785 cents
+    await resetProjectBudgetSpend('p5');
+    for (let i = 0; i < 3; i++) await engine.recordCostEvent(call); // 0.765
+    expect((await getProjectBudget('p5')).spent_cents).toBe(0);
   });
 
   it('gives the monthly spend key a TTL so old months expire', async () => {

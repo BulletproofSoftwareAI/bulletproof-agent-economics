@@ -74,8 +74,9 @@ npx vitest run         # tests
 > `TEST_DATABASE_URL` points at a disposable database that already has every
 > migration applied (`DATABASE_URL=<that database> npm run migrate` first); on
 > an empty database the 008 test fails. The sub-cent spend test also needs
-> `TEST_REDIS_URL`, a disposable Redis or Valkey. The Event Router integration test is
-> skipped unless `EVENT_ROUTER_URL` is set.
+> `TEST_REDIS_URL`, a disposable Redis or Valkey. The spend script test needs only that: run it
+> after any change to a Redis script in `src/budget/budget-state.ts`. The Event Router
+> integration test is skipped unless `EVENT_ROUTER_URL` is set.
 
 ## Docker
 
@@ -180,6 +181,8 @@ order by `npm run migrate`:
 | `009_cost_microcents.sql` | `cost_events.cost_microcents` — exact sub-cent cost |
 | `010_open_routed_tier.sql` | `routed_tier` accepts any tier in the pricing table (format check) |
 | `011_ledger_microcents_rest.sql` | `cost_ledger.cost_rest_microcents` — the part of a cent not yet in the totals |
+| `012_daily_summary_exact_cost.sql` | `daily_cost_summary` from the exact cost |
+| `013_roi_ratio_range.sql` | wider `roi_calculations.roi_ratio` |
 
 ---
 

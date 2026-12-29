@@ -23,7 +23,7 @@ function makePipeline() {
   const ops: Array<() => void> = [];
   const p = {
     incrby(key: string, n: number) { ops.push(() => store.set(key, String(parseInt(store.get(key) ?? '0', 10) + n))); return p; },
-    eval(_s: string, _n: number, spent: string, rest: string, micro: number, seconds: number) { ops.push(() => fakeAddSpend(store, spent, rest, micro, seconds)); return p; },
+    eval(script: string, _n: number, spent: string, rest: string, micro: number, seconds: number) { ops.push(() => fakeAddSpend(script, store, spent, rest, micro, seconds)); return p; },
     expire() { return p; },
     zadd(key: string, _score: string, member: string) { ops.push(() => zsets.set(key, [...(zsets.get(key) ?? []), member])); return p; },
     publish() { return p; },

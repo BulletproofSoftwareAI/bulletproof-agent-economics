@@ -92,14 +92,16 @@ describe('GET /economics/chargeback/export?format=csv', () => {
     queryRows = [{
       project_id: 'proj,with,commas', agent_id: 'agent "quoted"', model: 'line\nbreak',
       cost_cents: '12', events: '3', input_tokens: '100', output_tokens: '50',
+      cost_microcents: '12000000', report_total_cost_cents: '12',
     }];
     const res = await request(buildApp())
       .get('/economics/chargeback/export?format=csv&start=2026-01-01&end=2026-01-31')
       .set('Authorization', `Bearer ${token('viewer')}`);
     expect(res.status).toBe(200);
     const rows = parseCsv(res.text);
-    expect(rows[0]).toEqual(['project_id', 'agent_id', 'model', 'cost_cents', 'events', 'input_tokens', 'output_tokens']);
-    expect(rows[1]).toEqual(['proj,with,commas', 'agent "quoted"', 'line\nbreak', '12', '3', '100', '50']);
+    expect(rows[0]).toEqual(['project_id', 'agent_id', 'model', 'cost_cents', 'events', 'input_tokens', 'output_tokens',
+      'cost_microcents', 'report_total_cost_cents']);
+    expect(rows[1]).toEqual(['proj,with,commas', 'agent "quoted"', 'line\nbreak', '12', '3', '100', '50', '12000000', '12']);
   });
 
   it('prefixes cells that a spreadsheet would run as a formula', async () => {

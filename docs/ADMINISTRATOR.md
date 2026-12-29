@@ -284,23 +284,35 @@ in whole cents, rounded down once:
   (migration 011) is the part of a cent not yet in them. The API returns it with the ledger row.
 - In Redis, `econ:budget:project:<id>:<YYYY-MM>:spent_cents` stays in cents, and
   `...:spent_rest_microcents` beside it holds the part of a cent.
-- Chargeback, ROI, trends, the live cost rate and the agent and project views sum
-  `cost_microcents`.
+- Chargeback, ROI, trends and their forecast, the live cost rate, the agent and project views and
+  `daily_cost_summary` (migration 012) sum `cost_microcents`.
+- Do not add up rounded rows: each has lost up to one cent. The chargeback export and
+  `daily_cost_summary` have the exact cost of each row as well (`cost_microcents`,
+  `total_cost_microcents`), and the export has the total in `report_total_cost_cents`.
 
-Upgrade: run the migrations before the new API starts (Docker Compose does). Ledger rows, Redis
+Upgrade: stop every API instance of the earlier version, run the migrations, then start the new
+ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds
+each call down before it adds it to the ledger and the Redis counters, and that part is not added
+later. With the one API of `compose.yaml`, `docker compose stop economics-api` before
+`docker compose up -d` does this. Migration 012 makes `daily_cost_summary` again and fills it: give
+your own grants and indexes on it again. If a view of yours is built on it, the migration stops and
+changes nothing; drop that view first and make it again afterwards.
+
+Ledger rows, Redis
 counters and caps keep their values and their unit. Ledger rows and counters do not get back what
 earlier versions rounded away, so for the month of the upgrade the ledger can be lower than
 chargeback, which reads the exact cost of each event since migration 009. Budgets of projects with
-many small calls now rise faster and can reach their thresholds. Going back to an earlier version is
-possible: it reads and adds whole cents.
+many small calls now rise faster and can reach their thresholds. To go back
+to an earlier version, stop every new instance first; it reads and adds whole cents, and the
+migrations can stay.
 
 Still in whole cents per event: the anomaly check (an agent whose calls all cost less than one cent
-has a baseline of 0 and is never reported), the agent session counter in Redis, the `cost_cents` in
-audit and event-router messages, and `daily_cost_summary.total_cost_cents`.
+has a baseline of 0 and is never reported), the agent session counter in Redis, and the `cost_cents` in
+audit and event-router messages.
 
 ### Materialized view
 
-`daily_cost_summary` (migration 006) aggregates daily cost per project / agent /
+`daily_cost_summary` (migrations 006 and 012) aggregates daily cost per project / agent /
 model / event-type. Refresh it on your own schedule
 (`REFRESH MATERIALIZED VIEW daily_cost_summary;`) — the service does not refresh
 it automatically.

@@ -93,19 +93,22 @@ router.get('/chargeback/export', authMiddleware, async (req, res) => {
     const result = await query(
       `SELECT project_id, agent_id, model, div(SUM(cost_microcents), 1000000)::bigint as cost_cents,
               COUNT(*) as events, SUM(input_tokens) as input_tokens,
-              SUM(output_tokens) as output_tokens
+              SUM(output_tokens) as output_tokens,
+              SUM(cost_microcents) as cost_microcents,
+              div(SUM(SUM(cost_microcents)) OVER (), 1000000)::bigint as report_total_cost_cents
        FROM cost_events
        WHERE created_at >= $1::date AND created_at < ($2::date + interval '1 day')
        GROUP BY project_id, agent_id, model
-       ORDER BY cost_cents DESC`,
+       ORDER BY SUM(cost_microcents) DESC`,
       [startDate, endDate],
     );
 
     if (format === 'csv') {
-      const header = 'project_id,agent_id,model,cost_cents,events,input_tokens,output_tokens\n';
+      const header = 'project_id,agent_id,model,cost_cents,events,input_tokens,output_tokens,cost_microcents,report_total_cost_cents\n';
       const rows = result.rows
         .map((r) =>
-          [r.project_id, r.agent_id, r.model, r.cost_cents, r.events, r.input_tokens, r.output_tokens]
+          [r.project_id, r.agent_id, r.model, r.cost_cents, r.events, r.input_tokens, r.output_tokens,
+            r.cost_microcents, r.report_total_cost_cents]
             .map(csvCell)
             .join(','),
         )

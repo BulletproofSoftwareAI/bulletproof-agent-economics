@@ -28,6 +28,13 @@ describe('sums of cost', () => {
       .filter((f) => /SUM\(\s*(\w+\.)?cost_cents/i.test(readFileSync(join(ROOT, 'src', f), 'utf-8')));
     expect(wrong).toEqual([]);
   });
+
+  it('neither does the daily summary, as the last migration defines it', () => {
+    const last = readdirSync(MIGRATIONS_DIR).sort().map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf-8'))
+      .filter((sql) => /CREATE MATERIALIZED VIEW[\w\s]* daily_cost_summary/i.test(sql)).at(-1);
+    expect(last).toMatch(/SUM\(\s*cost_microcents/i);
+    expect(last).not.toMatch(/SUM\(\s*cost_cents/i);
+  });
 });
 
 const LIVE_DB = process.env.TEST_DATABASE_URL;
@@ -145,8 +152,9 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     expect(report.line_items).toHaveLength(1);
     expect(report.line_items[0]).toMatchObject({ total_cost_cents: 51, total_events: 200, model_breakdown: { small: 51 } });
     expect(report.summary.total_cost_cents).toBe(51);
-    expect((await get('/economics/chargeback/export')).body[0].cost_cents).toBe('51');
-    expect((await get('/economics/chargeback/export?format=csv')).text).toContain('"small","51","200"');
+    expect((await get('/economics/chargeback/export')).body[0])
+      .toMatchObject({ cost_cents: '51', cost_microcents: '51000000', report_total_cost_cents: '51' });
+    expect((await get('/economics/chargeback/export?format=csv')).text).toMatch(/"small","51","200",.*"51000000","51"$/);
     expect((await get(`/economics/agents/a-${id}/session`)).body.total_cost_cents).toBe('51');
     expect((await get(`/economics/projects/${project}`)).body.agent_breakdown[0].total_cost_cents).toBe('51');
     expect((await get('/economics/trends')).body.history[0].cost_cents).toBe(51);
@@ -159,6 +167,19 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     expect(stored.summary.total_cost_cents).toBe(51);
     const { computeROI } = await import('../../chargeback/roi-calculator.js');
     expect((await computeROI(`f-${id}`, project, 1)).ai_cost_cents).toBe(51);
+    await admin.query('REFRESH MATERIALIZED VIEW daily_cost_summary');
+    expect((await admin.query('SELECT total_cost_cents, total_cost_microcents, event_count FROM daily_cost_summary')).rows)
+      .toEqual([{ total_cost_cents: '51', total_cost_microcents: '51000000', event_count: '200' }]);
+  });
+
+  it('stores the ROI of a feature that cost one cent', async () => {
+    const roi = { project_id: `${project}-roi`, feature_id: `g-${id}`, agent_id: `g-${id}` };
+    await record(4, roi); // 1.02 cents
+    const { computeROI, getProjectROI } = await import('../../chargeback/roi-calculator.js');
+    expect((await computeROI(roi.feature_id, roi.project_id, 1)).roi_ratio).toBe(60_000);
+    expect((await getProjectROI(roi.project_id))[0]).toMatchObject({ ai_cost_cents: 1, roi_ratio: 60_000 });
+    await computeROI(roi.feature_id, roi.project_id, 99_999.9); // the most story points the table holds
+    await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
   });
 
   it('the total of a report is rounded once, not once per line', async () => {
@@ -167,6 +188,9 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     const lines = report.line_items.map((l: { total_cost_cents: number }) => l.total_cost_cents);
     expect(lines).toEqual([51, 0, 0, 0]);
     expect(report.summary.total_cost_cents).toBe(53); // 51 + 2.295
+    const rows = (await get('/economics/chargeback/export')).body;
+    expect(rows.map((r: Record<string, string>) => [r.cost_cents, r.cost_microcents, r.report_total_cost_cents]))
+      .toEqual([['51', '51000000', '53'], ['0', '765000', '53'], ['0', '765000', '53'], ['0', '765000', '53']]);
   });
 
   it('holds the largest cost an event can have, and the next small one', async () => {
@@ -178,7 +202,9 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     expect((await budget.getProjectBudget(big.project_id)).spent_cents).toBe(cents);
   });
 
-  it('an older version beside the new one still reads and adds whole cents', async () => {
+  // One after the other. At the same time is not supported: what an older version rounds away
+  // stays out of the ledger and the counters (docs/ADMINISTRATOR.md, "Calls under one cent").
+  it('whole cents an older version added in between are kept', async () => {
     const old = `${project}-old`;
     await record(4, { project_id: old, agent_id: `d-${id}` }); // 1.02 cents
     await redisModule.getRedis().incrby(budget.projectSpendKey(old), 5);
