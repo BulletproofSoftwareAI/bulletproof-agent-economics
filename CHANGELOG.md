@@ -4,6 +4,15 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /health` reports it.
 
+## Unreleased
+
+### Fixed
+- Audit events sent again from the spool carry their time as an ISO time. A date in another form, which can hold a
+  comment of any length, was sent as it stood in the spool file.
+- Pull requests to main that change only `src/`, `migrations/` or `tsconfig.json`, which did not start it before, now
+  get the dry run that builds and scans the images. All three are copied into the images.
+- `docs/INSTALL.md` and the comments in the `Dockerfile` name the base image in use, `node:26-alpine`.
+
 ## 1.2.0 — 2026-12-29
 
 Calls that cost less than one cent now count in the ledger, the budgets and the reports, and

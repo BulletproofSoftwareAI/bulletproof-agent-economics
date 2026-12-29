@@ -161,7 +161,7 @@ acts with this token, so give the dashboard a **viewer** token.
 
 | Image | Base | Runtime user |
 |-------|------|--------------|
-| API / migrations | `node:22-alpine` | `node` (non-root) |
+| API / migrations | `node:26-alpine` | `node` (non-root) |
 | Dashboard | `nginxinc/nginx-unprivileged:alpine` | `nginx` / UID 101 |
 
 ## Database schema

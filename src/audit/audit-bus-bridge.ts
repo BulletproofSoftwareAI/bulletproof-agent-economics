@@ -239,7 +239,7 @@ function parseWireEvent(value: unknown): WireAuditEvent | null {
   }
   return {
     event_id: v.event_id,
-    timestamp: v.timestamp,
+    timestamp: new Date(v.timestamp).toISOString(),
     audit_session_id: v.audit_session_id,
     event_type: v.event_type,
     agent_id: boundId(v.agent_id),

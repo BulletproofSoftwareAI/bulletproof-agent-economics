@@ -39,6 +39,9 @@ on:
       - .dockerignore
       - package.json
       - package-lock.json
+      - tsconfig.json
+      - migrations/**
+      - src/**
       - src/dashboard/Dockerfile
       - src/dashboard/.dockerignore
       - src/dashboard/package.json

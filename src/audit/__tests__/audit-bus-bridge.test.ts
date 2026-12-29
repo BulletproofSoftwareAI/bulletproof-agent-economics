@@ -745,6 +745,16 @@ describe('AuditBusBridge (HTTP forwarder)', () => {
       return path;
     };
 
+    it('sends the time of a spooled event as an ISO time, whatever text the date was written in', async () => {
+      const written = `Tue, 29 Dec 2026 10:00:00 GMT (${'x'.repeat(5_000)})`;
+      expect(Number.isNaN(Date.parse(written))).toBe(false);
+      writeSpoolLines([wireLine({ timestamp: written })]);
+      const stub = okStub();
+      const b = make({ fetchImpl: stub.fetchImpl });
+      await b.replaySpool();
+      expect(stub.calls[0].events[0].timestamp).toBe('2026-12-29T10:00:00.000Z');
+    });
+
     it('bounds over-long request identifiers before they are sent or spooled', async () => {
       const longAgent = 'a'.repeat(5_000);
       const longTool = 't'.repeat(300);

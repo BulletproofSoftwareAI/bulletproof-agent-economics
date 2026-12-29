@@ -39,7 +39,7 @@ COPY --from=deps /app/package.json ./package.json
 FROM runtime AS migrations
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/migrations ./migrations
-# Drop root — the node:22-alpine base image ships a non-root `node` user.
+# Drop root — the node:26-alpine base image ships a non-root `node` user.
 USER node
 CMD ["node", "dist/run-migrations.js"]
 
@@ -59,7 +59,7 @@ ENV ECONOMICS_BIND_HOST=0.0.0.0
 # Audit-forwarder spool (used only when AUDIT_FORWARDER_ENABLED=true). Created
 # node-owned so a fresh named volume mounted here inherits writable ownership.
 RUN mkdir -p /var/lib/economics-audit/spool && chown -R node:node /var/lib/economics-audit
-# Drop root — the node:22-alpine base image ships a non-root `node` user.
+# Drop root — the node:26-alpine base image ships a non-root `node` user.
 USER node
 EXPOSE 8097
 CMD ["node", "dist/api/server.js"]
