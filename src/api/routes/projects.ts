@@ -18,14 +18,14 @@ router.get('/projects/:id', authMiddleware, async (req, res) => {
     const ledgerResult = await query(
       `SELECT * FROM cost_ledger
        WHERE scope_type = 'project' AND scope_id = $1
-         AND period_start = date_trunc('month', NOW())`,
+         AND period_start = date_trunc('month', NOW(), 'UTC')`,
       [id],
     );
 
     const agentsResult = await query(
       `SELECT agent_id, div(SUM(cost_microcents), 1000000)::bigint as total_cost_cents, COUNT(*) as total_events
        FROM cost_events
-       WHERE project_id = $1 AND created_at >= date_trunc('month', NOW())
+       WHERE project_id = $1 AND created_at >= date_trunc('month', NOW(), 'UTC')
        GROUP BY agent_id
        ORDER BY total_cost_cents DESC`,
       [id],

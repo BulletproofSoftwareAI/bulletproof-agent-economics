@@ -71,18 +71,19 @@ function computeForecast(dailyMicroCents: bigint[]): {
   const days = dailyMicroCents.length;
   const sum = dailyMicroCents.reduce((a, b) => a + b, 0n);
   const perDays = BigInt(days) * 1_000_000n;
-  // Each figure is rounded down once, from the exact sum.
-  const projected = Number((sum * BigInt(horizonDays)) / perDays);
+  // Each figure is rounded down once: the whole cents, and what is left of the exact projection.
+  const whole = Number((sum * BigInt(horizonDays)) / perDays);
+  const rest = Number((sum * BigInt(horizonDays)) % perDays) / Number(perDays);
 
-  const avg = Number(sum) / days;
-  const variance = dailyMicroCents.reduce((acc, c) => acc + (Number(c) - avg) ** 2, 0) / days;
-  const band = Math.floor((Math.sqrt(variance) * horizonDays) / 1_000_000);
+  // days^2 x the variance, as an integer: 0 for equal days
+  const spread = BigInt(days) * dailyMicroCents.reduce((acc, c) => acc + c * c, 0n) - sum * sum;
+  const band = (Math.sqrt(Number(spread)) * horizonDays) / Number(perDays);
 
   return {
     horizon_days: horizonDays,
-    projected_total_cents: projected,
-    confidence_low_cents: Math.max(0, projected - band),
-    confidence_high_cents: projected + band,
+    projected_total_cents: whole,
+    confidence_low_cents: Math.max(0, whole + Math.floor(rest - band)),
+    confidence_high_cents: whole + Math.floor(rest + band),
     burn_rate_cents_per_day: Number(sum / perDays),
   };
 }

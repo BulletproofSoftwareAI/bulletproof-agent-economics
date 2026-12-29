@@ -290,6 +290,9 @@ in whole cents, rounded down once:
   `daily_cost_summary` have the exact cost of each row as well (`cost_microcents`,
   `total_cost_microcents`), and the export has the total in `report_total_cost_cents`.
 
+The month of an event, in the ledger and in Redis, is that of its own time in UTC. Migration 014 moves
+the ledger months of a database in another time zone to UTC; their figures stay as they are.
+
 Upgrade: stop every API instance of the earlier version, run the migrations, then start the new
 ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds
 each call down before it adds it to the ledger and the Redis counters, and that part is not added
@@ -336,6 +339,11 @@ it automatically.
   written: no `cost_events` row, no Redis spend. With the built-in prices only
   `veo` (40 cents a unit) can reach that, from 53,687,092 units; an operator
   price set through `ECONOMICS_PRICING_FILE` or `PRICING_<TIER>_*` can too.
+- Redis must let the service's account run `EVAL`: the project spend is updated by a script. When
+  Redis refuses an update, the event stays stored and the API still answers 201, but the budget
+  spend and the live figures are too low from then on. The API logs
+  `[metering] Redis update failed (non-fatal; ...)` with the reason for each such event. The ledger
+  in Postgres is complete; the missing spend is not added to Redis later.
 - Redis spend, the anomaly baseline, the audit emit and the WebSocket
   `cost_event` follow the `cost_events` INSERT: an event Postgres refuses is not
   counted anywhere.

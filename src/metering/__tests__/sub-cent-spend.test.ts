@@ -7,7 +7,7 @@
 //      random ids. The schema and the keys are removed afterwards.
 // =============================================================================
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -176,10 +176,46 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     const roi = { project_id: `${project}-roi`, feature_id: `g-${id}`, agent_id: `g-${id}` };
     await record(4, roi); // 1.02 cents
     const { computeROI, getProjectROI } = await import('../../chargeback/roi-calculator.js');
-    expect((await computeROI(roi.feature_id, roi.project_id, 1)).roi_ratio).toBe(60_000);
-    expect((await getProjectROI(roi.project_id))[0]).toMatchObject({ ai_cost_cents: 1, roi_ratio: 60_000 });
+    expect((await computeROI(roi.feature_id, roi.project_id, 1)).roi_ratio).toBe(58_823.5294); // 60000 / 1.02
+    expect((await getProjectROI(roi.project_id))[0]).toMatchObject({ ai_cost_cents: 1, roi_ratio: 58_823.5294 });
     await computeROI(roi.feature_id, roi.project_id, 99_999.9); // the most story points the table holds
     await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
+  });
+
+  it('an event counts in the month of its own UTC time, whatever the time zone of the database session', async () => {
+    const late = { project_id: `${project}-late`, agent_id: `late-${id}` };
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-31T23:59:59Z') });
+    try {
+      await record(1, late);
+    } finally {
+      vi.useRealTimers();
+    }
+    const { rows } = await admin.query(
+      `SELECT period_start FROM cost_ledger WHERE scope_type = 'project' AND scope_id = $1`, [late.project_id]);
+    expect(rows.map((r) => r.period_start.toISOString())).toEqual(['2026-01-01T00:00:00.000Z']);
+    await admin.query('DELETE FROM cost_events WHERE project_id = $1', [late.project_id]);
+  });
+
+  it('migration 014 moves the months of a database in another time zone to UTC, once', async () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, '014_ledger_period_utc.sql'), 'utf-8');
+    const periods = async () => (await admin.query(
+      `SELECT total_cost_cents, period_start FROM cost_ledger WHERE scope_id = $1 ORDER BY period_start`, [`tz-${id}`],
+    )).rows.map((r) => [r.total_cost_cents, r.period_start.toISOString()]);
+    for (const [zone, start] of [['America/New_York', '2026-10-01 00:00-04'], ['Asia/Tokyo', '2026-11-01 00:00+09'], ['UTC', '2026-12-01 00:00Z']]) {
+      await admin.query(
+        `INSERT INTO cost_ledger (scope_type, scope_id, total_cost_cents, period_start) VALUES ('project', $1, 7, $2)`,
+        [`tz-${id}`, start]);
+      try {
+        await admin.query(`SET TIME ZONE '${zone}'`);
+        await admin.query(sql);
+        await admin.query(sql);
+      } finally {
+        await admin.query('RESET TIME ZONE');
+      }
+    }
+    expect(await periods()).toEqual([
+      ['7', '2026-10-01T00:00:00.000Z'], ['7', '2026-11-01T00:00:00.000Z'], ['7', '2026-12-01T00:00:00.000Z'],
+    ]);
   });
 
   it('the total of a report is rounded once, not once per line', async () => {

@@ -17,6 +17,8 @@ import { fakeAddSpend, fakeResetSpend } from './fake-spend-script.js';
 const store = new Map<string, string>();
 const ttl = new Map<string, number>();
 
+/** What the server answers to the first command of a pipeline: ioredis hands it back, it does not throw. */
+let firstError: Error | null = null;
 function makePipeline() {
   const ops: Array<() => void> = [];
   const p = {
@@ -25,7 +27,7 @@ function makePipeline() {
     expire(key: string, seconds: number) { ops.push(() => ttl.set(key, seconds)); return p; },
     zadd() { return p; },
     publish() { return p; },
-    async exec() { for (const op of ops) op(); return []; },
+    async exec() { for (const op of ops) op(); return ops.map((_op, i) => [i === 0 ? firstError : null, null]); },
   };
   return p;
 }
@@ -102,6 +104,36 @@ describe('project budget spend is per calendar month', () => {
       await engine.recordCostEvent({ ...event('p4'), routed_tier: 'haiku', input_tokens: 750, output_tokens: 360 });
     }
     expect(await getProjectBudget('p4')).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
+  });
+
+  it('an event stored at the end of a month counts in that month, in the ledger and in Redis', async () => {
+    vi.setSystemTime(new Date('2026-12-31T23:59:59.900Z'));
+    const ledger: unknown[][] = [];
+    const { transaction } = await import('../../database.js');
+    vi.mocked(transaction).mockImplementationOnce(async (fn) => {
+      await fn({ query: async (sql: string, params: unknown[]) => { if (/INTO cost_ledger/.test(sql)) ledger.push(params); } } as never);
+      vi.setSystemTime(new Date('2027-01-01T00:00:00.100Z')); // stored; the counters follow
+      return undefined as never;
+    });
+    await new MeteringEngine().recordCostEvent(event('p6'));
+    expect(ledger.length).toBeGreaterThan(0);
+    for (const params of ledger) expect(params).toContain('2026-12-31T23:59:59.900Z');
+    expect([...store.keys()].filter((k) => k.startsWith('budget:project:p6:')).sort())
+      .toEqual(['budget:project:p6:2026-12:spent_cents', 'budget:project:p6:2026-12:spent_rest_microcents']);
+  });
+
+  it('a spend update that Redis refuses is logged, and the stored event stands', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await new MeteringEngine().recordCostEvent(event('p7'));
+      expect(log).not.toHaveBeenCalled();
+      firstError = new Error("NOPERM this user has no permissions to run the 'eval' command");
+      await expect(new MeteringEngine().recordCostEvent(event('p7'))).resolves.toMatchObject({ project_id: 'p7' });
+      expect(log.mock.calls).toEqual([[expect.stringContaining('[metering] Redis update failed'), expect.stringContaining('NOPERM')]]);
+    } finally {
+      firstError = null;
+      log.mockRestore();
+    }
   });
 
   it('a reset clears the spend and the part of a cent in one step', async () => {

@@ -325,7 +325,8 @@ export class MeteringEngine {
       }
 
       // The totals are whole cents. What is less than a cent stays in
-      // cost_rest_microcents until it makes a full one (migration 011).
+      // cost_rest_microcents until it makes a full one (migration 011). The
+      // month is that of the event in UTC, as for the spend in Redis.
       for (const scope of scopes) {
         await client.query(
           `INSERT INTO cost_ledger (
@@ -334,7 +335,7 @@ export class MeteringEngine {
             total_cache_read_tokens, total_events, budget_spent_cents,
             cost_rest_microcents, period_start, updated_at
           ) VALUES ($1, $2, $3, $4::bigint / 1000000, $5, $6, $7, 1, $4::bigint / 1000000,
-            $4::bigint % 1000000, date_trunc('month', NOW()), NOW())
+            $4::bigint % 1000000, date_trunc('month', $8::timestamptz, 'UTC'), NOW())
           ON CONFLICT (scope_type, scope_id, period_start)
           DO UPDATE SET
             total_cost_cents = cost_ledger.total_cost_cents
@@ -355,6 +356,7 @@ export class MeteringEngine {
             event.input_tokens,
             event.output_tokens,
             event.cache_read_tokens,
+            event.timestamp,
           ],
         );
       }
@@ -374,7 +376,7 @@ export class MeteringEngine {
     pipeline.incrby(minuteKey, 1);
     pipeline.expire(minuteKey, EVENTS_PER_MINUTE_TTL_SECONDS);
     pipeline.zadd('metrics:live:active_agents', Date.now().toString(), event.agent_id);
-    await pipeline.exec();
+    logRefused(await pipeline.exec());
   }
 
   /**
@@ -385,7 +387,7 @@ export class MeteringEngine {
     const pipeline = redis.pipeline();
 
     // Atomic budget spend updates
-    const spendKey = projectSpendKey(event.project_id);
+    const spendKey = projectSpendKey(event.project_id, new Date(event.timestamp));
     pipeline.eval(
       ADD_SPEND_SCRIPT, 2, spendKey, spendRestKey(spendKey), event.cost_microcents, PROJECT_SPEND_TTL_SECONDS,
     );
@@ -417,7 +419,7 @@ export class MeteringEngine {
     // Publish for WebSocket subscribers
     pipeline.publish('events', JSON.stringify(event));
 
-    await pipeline.exec();
+    logRefused(await pipeline.exec());
   }
 
   /**
@@ -493,7 +495,7 @@ export class MeteringEngine {
         COALESCE(total_output_tokens, 0) as total_output_tokens
        FROM cost_ledger
        WHERE scope_type = 'project' AND scope_id = $1
-         AND period_start = date_trunc('month', NOW())`,
+         AND period_start = date_trunc('month', NOW(), 'UTC')`,
       [projectId],
     );
     if (result.rows.length === 0) {
@@ -510,5 +512,20 @@ export class MeteringEngine {
       total_input_tokens: parseInt(result.rows[0].total_input_tokens, 10),
       total_output_tokens: parseInt(result.rows[0].total_output_tokens, 10),
     };
+  }
+}
+
+/**
+ * ioredis does not throw for a command the server refuses inside a pipeline: the
+ * error is in the results. The event is already stored, so it is logged only; an
+ * error to the caller would make it send the event again, and count it twice.
+ */
+function logRefused(results: Array<[Error | null, unknown]> | null): void {
+  const errors = (results ?? []).flatMap(([err]) => (err ? [err.message] : []));
+  if (errors.length > 0) {
+    console.error(
+      '[metering] Redis update failed (non-fatal; budget spend and live figures can now be too low):',
+      [...new Set(errors)].join('; '),
+    );
   }
 }

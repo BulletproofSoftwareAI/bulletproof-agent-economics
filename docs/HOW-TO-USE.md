@@ -176,8 +176,9 @@ and `latency_ms` (default 0) must be integers from 0 to 2,147,483,647, or the
 request gets 400; so does an event whose computed cost exceeds 2,147,483,647 cents,
 however large, and nothing is recorded for it. Costs are always integer cents:
 an event's `cost_cents` is rounded down, so a call under one cent shows 0. Totals (project
-budgets, ledger, chargeback, ROI, trends, live) add up the exact cost and are rounded down once,
-so the total of a report can be higher than the sum of its lines. The response does not carry a budget
+budgets, ledger, chargeback, ROI, trends) add up the exact cost and are rounded down once. The hourly
+rate of `/economics/live` comes from the exact cost too and is rounded to the nearest cent (a half goes
+up), and an ROI ratio is worked out from it before any rounding. So the total of a report can be higher than the sum of its lines. The response does not carry a budget
 decision; budget checks are reported over the WebSocket only.
 
 ## WebSocket stream

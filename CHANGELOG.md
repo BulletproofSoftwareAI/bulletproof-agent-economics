@@ -11,6 +11,8 @@ All notable changes to this project are documented here. Versions follow
   Do not run both versions at the same time: what an earlier version rounds away is missing from the
   ledger and the budgets. Migration 012 makes the `daily_cost_summary` view again; grants, indexes
   and views you added to it need attention first. See `docs/ADMINISTRATOR.md`, "Calls under one cent".
+- **The Redis account needs `EVAL`.** The project spend is now updated by a script. If your account's
+  commands are restricted, allow it first; otherwise the budget spend stays where it is.
 
 ### Added
 - The chargeback export has two more columns at the end: `cost_microcents`, the exact cost of the
@@ -42,8 +44,12 @@ All notable changes to this project are documented here. Versions follow
   faster than before and can reach their thresholds. The trends forecast, the live cost rate and
   `daily_cost_summary` use the exact cost too. What still counts whole cents per event is listed in
   `docs/ADMINISTRATOR.md`, "Calls under one cent".
-- `roi_calculations.roi_ratio` could not hold a ratio of 10,000 or more, which a feature that cost a
-  few cents reaches (migration 013).
+- The ROI ratio is worked out from the exact cost, not from whole cents: a feature that cost less than
+  one cent had a ratio of 0. `roi_calculations.roi_ratio` could not hold a ratio of 10,000 or more,
+  which a feature that cost a few cents reaches (migration 013).
+- An event at the end of a month could count in one month in the ledger and in the next in Redis. Both
+  now use the event's own time in UTC (migration 014).
+- A budget or live update that Redis refuses is logged. It was dropped without a word.
 - A stored chargeback report reads its totals and its models in one query. An event recorded in
   between could be in one and not in the other.
 - The README said `compose.yaml` pins the images of the release you pulled. At a release's own tag

@@ -59,7 +59,7 @@ router.get('/live', authMiddleware, async (_req, res) => {
        FROM cost_ledger cl
        LEFT JOIN budget_configs bc ON bc.scope_type = 'project' AND bc.scope_id = cl.scope_id
        WHERE cl.scope_type = 'project'
-         AND cl.period_start = date_trunc('month', NOW())
+         AND cl.period_start = date_trunc('month', NOW(), 'UTC')
        ORDER BY cl.budget_spent_cents DESC
        LIMIT 20`,
     );

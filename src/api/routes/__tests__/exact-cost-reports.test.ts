@@ -56,12 +56,26 @@ describe('GET /economics/trends forecast', () => {
     });
   });
 
-  it('rounds the band once as well', async () => {
+  it('rounds each end of the band once', async () => {
+    costRows = [[day('255000'), day('510000'), day('765000')]];
+    const { forecast } = (await get('/economics/trends')).body;
+    // 7.14 with a band of 2.9149: from 4.2251 to 10.0549
+    expect(forecast).toMatchObject({ projected_total_cents: 7, confidence_low_cents: 4, confidence_high_cents: 10 });
+  });
+
+  it('has no band for equal days, however large', async () => {
+    costRows = [Array.from({ length: 3 }, () => day('9007199254740993000000'))];
+    const { forecast } = (await get('/economics/trends')).body;
+    expect(forecast.confidence_low_cents).toBe(forecast.projected_total_cents);
+    expect(forecast.confidence_high_cents).toBe(forecast.projected_total_cents);
+  });
+
+  it('gives whole cents their mean and spread', async () => {
     costRows = [[day('100000000'), day('200000000'), day('300000000')]];
     const { forecast } = (await get('/economics/trends')).body;
     // mean 200, standard deviation 81.6496...
     expect(forecast).toEqual({
-      horizon_days: 14, projected_total_cents: 2800, confidence_low_cents: 1657, confidence_high_cents: 3943,
+      horizon_days: 14, projected_total_cents: 2800, confidence_low_cents: 1656, confidence_high_cents: 3943,
       burn_rate_cents_per_day: 200,
     });
   });
@@ -100,15 +114,15 @@ describe('stored chargeback report', () => {
   it('reads totals and models in one query, so that both are of the same moment', async () => {
     const part = (scope_id: string, model: string, cost_microcents: string) =>
       ({ scope_id, model, cost_microcents, total_events: '3', total_input_tokens: '30', total_output_tokens: '6' });
-    costRows = [[part('small', 'm1', '1200000'), part('big', 'm1', '1765000'), part('big', 'm2', '765000')]];
+    costRows = [[part('small', 'm1', '1700000'), part('big', 'm1', '1765000'), part('big', 'm2', '765000')]];
     const report = await generateReport('2026-10-01', '2026-10-31', 'project');
     expect(query.mock.calls.filter(([sql]) => /FROM cost_events/.test(sql))).toHaveLength(1);
     expect(report.line_items).toEqual([
       { scope_type: 'project', scope_id: 'big', scope_name: 'big', total_cost_cents: 2, total_events: 6,
         total_input_tokens: 60, total_output_tokens: 12, model_breakdown: { m1: 1, m2: 0 } }, // 2.53
       { scope_type: 'project', scope_id: 'small', scope_name: 'small', total_cost_cents: 1, total_events: 3,
-        total_input_tokens: 30, total_output_tokens: 6, model_breakdown: { m1: 1 } }, // 1.2
+        total_input_tokens: 30, total_output_tokens: 6, model_breakdown: { m1: 1 } }, // 1.7
     ]);
-    expect(report.summary).toEqual({ total_cost_cents: 3, total_events: 9, total_savings_cents: 0 }); // 3.73
+    expect(report.summary).toEqual({ total_cost_cents: 4, total_events: 9, total_savings_cents: 0 }); // 4.23
   });
 });

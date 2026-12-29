@@ -8,9 +8,9 @@ import { query } from '../database.js';
 import type { ROICalculation } from '../types.js';
 
 /**
- * Compute ROI for a feature. All arithmetic in integer cents.
+ * Compute ROI for a feature. All arithmetic in integers.
  *
- * ROI ratio = estimated_manual_cents / ai_cost_cents
+ * ROI ratio = estimated_manual_cents / exact AI cost (ai_cost_cents is that cost rounded down)
  * estimated_manual_cents = story_points * hours_per_point * hourly_rate_cents
  */
 export async function computeROI(
@@ -21,10 +21,12 @@ export async function computeROI(
   // Get actual AI cost from cost_events
   const costResult = await query<{
     total_cost_cents: string;
+    total_cost_microcents: string;
     session_count: string;
   }>(
     `SELECT
       COALESCE(div(SUM(cost_microcents), 1000000)::bigint, 0) as total_cost_cents,
+      COALESCE(SUM(cost_microcents), 0) as total_cost_microcents,
       COUNT(DISTINCT session_id) as session_count
      FROM cost_events
      WHERE feature_id = $1 AND project_id = $2`,
@@ -45,10 +47,11 @@ export async function computeROI(
       BigInt(100),
   );
 
-  // ROI ratio (avoid division by zero)
-  const roiRatio = aiCostCents > 0
-    ? estimatedManualCents / aiCostCents
-    : 0;
+  // ROI ratio in ten-thousandths, a half rounded up (avoid division by zero)
+  const aiMicroCents = BigInt(costResult.rows[0].total_cost_microcents);
+  const roiRatio = aiMicroCents > 0n
+    ? (BigInt(estimatedManualCents) * 20_000_000_000n + aiMicroCents) / (2n * aiMicroCents)
+    : 0n;
 
   const roi: ROICalculation = {
     feature_id: featureId,
@@ -58,7 +61,7 @@ export async function computeROI(
     estimated_story_points: storyPoints,
     estimated_manual_hours: estimatedManualHours,
     estimated_manual_cents: estimatedManualCents,
-    roi_ratio: Math.round(roiRatio * 10000) / 10000, // 4 decimal places
+    roi_ratio: Number(roiRatio) / 10000, // 4 decimal places
   };
 
   // Upsert to database

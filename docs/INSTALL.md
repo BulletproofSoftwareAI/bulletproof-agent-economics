@@ -3,8 +3,9 @@
 ## Prerequisites
 
 - **Node.js ≥ 22** (`engines.node` in `package.json`).
-- **PostgreSQL** — the authoritative cost ledger.
-- **Redis** — live counters and pub/sub for the WebSocket stream.
+- **PostgreSQL 12 or later** — the authoritative cost ledger.
+- **Redis** — live counters and pub/sub for the WebSocket stream. An account with restricted
+  commands needs `EVAL` as well.
 - No native build toolchain is needed: there are no native dependencies.
 
 Optional integration (degrades gracefully if absent): an Event Router
@@ -183,6 +184,7 @@ order by `npm run migrate`:
 | `011_ledger_microcents_rest.sql` | `cost_ledger.cost_rest_microcents` — the part of a cent not yet in the totals |
 | `012_daily_summary_exact_cost.sql` | `daily_cost_summary` from the exact cost |
 | `013_roi_ratio_range.sql` | wider `roi_calculations.roi_ratio` |
+| `014_ledger_period_utc.sql` | `cost_ledger` months begin at midnight UTC |
 
 ---
 
