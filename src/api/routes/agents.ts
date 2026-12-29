@@ -16,7 +16,7 @@ router.get('/agents/:id/session', authMiddleware, async (req, res) => {
     const sessionId = (req.query.session_id as string) ?? null;
 
     let sql = `SELECT
-        COALESCE(SUM(cost_cents), 0) as total_cost_cents,
+        COALESCE(div(SUM(cost_microcents), 1000000)::bigint, 0) as total_cost_cents,
         COUNT(*) as total_events,
         COALESCE(SUM(input_tokens), 0) as total_input_tokens,
         COALESCE(SUM(output_tokens), 0) as total_output_tokens,

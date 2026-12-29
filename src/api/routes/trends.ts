@@ -17,7 +17,7 @@ router.get('/trends', authMiddleware, async (req, res) => {
     let sql = `
       SELECT
         date_trunc('day', created_at)::date as date,
-        SUM(cost_cents) as cost_cents,
+        div(SUM(cost_microcents), 1000000)::bigint as cost_cents,
         COUNT(*) as events
       FROM cost_events
       WHERE created_at >= NOW() - $1::interval`;

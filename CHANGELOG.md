@@ -22,6 +22,19 @@ All notable changes to this project are documented here. Versions follow
   older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
   `ok` value when healthy and can now also be `degraded` or `down`.
 - The startup log names `GET /health`.
+- `cost_ledger` rows in API answers have one more field, `cost_rest_microcents` (migration 011).
+
+### Fixed
+- **Many calls under one cent now count.** Each call was rounded down to whole cents before it was
+  added to the ledger, the project budget and the reports, so 200 calls of 0.255 cents added up to 0.
+  They now add up to 51 cents: totals are summed from the exact cost and rounded down once. Field
+  names and units are the same. Existing ledger rows, Redis counters and caps keep their values;
+  what was rounded away before is not added to them. Budgets of projects with many small calls rise
+  faster than before and can reach their thresholds. Run the migrations before the new API starts
+  (`docker compose up` does). What still counts whole cents per event is listed in
+  `docs/ADMINISTRATOR.md`, "Calls under one cent".
+- The README said `compose.yaml` pins the images of the release you pulled. At a release's own tag
+  it does not, and the README now says so.
 
 ## 1.1.8 — 2026-12-11
 

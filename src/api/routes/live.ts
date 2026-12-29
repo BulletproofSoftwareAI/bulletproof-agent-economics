@@ -30,8 +30,8 @@ router.get('/live', authMiddleware, async (_req, res) => {
     const rateWindowStart = new Date(Date.now() - rateWindowMinutes * 60_000).toISOString();
 
     const [costRateResult, activeAgents, eventsPerMinRaw] = await Promise.all([
-      query<{ window_cost_cents: string | null }>(
-        `SELECT COALESCE(SUM(cost_cents), 0) as window_cost_cents
+      query<{ window_cost_microcents: string | null }>(
+        `SELECT COALESCE(SUM(cost_microcents), 0) as window_cost_microcents
          FROM cost_events
          WHERE created_at >= $1`,
         [rateWindowStart],
@@ -39,7 +39,7 @@ router.get('/live', authMiddleware, async (_req, res) => {
       redis.zrangebyscore('metrics:live:active_agents', windowCutoffMs, '+inf'),
       redis.get(eventsPerMinuteKey()),
     ]);
-    const windowCostCents = parseInt(costRateResult.rows[0]?.window_cost_cents ?? '0', 10);
+    const windowCostCents = Number(costRateResult.rows[0]?.window_cost_microcents ?? '0') / 1_000_000;
     const costRateCentsPerHour = Math.round(windowCostCents * (60 / rateWindowMinutes));
 
     // Opportunistically prune members older than the window so the sorted

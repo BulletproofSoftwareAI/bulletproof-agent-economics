@@ -16,7 +16,12 @@ import { BudgetController } from '../budget/budget-controller.js';
 import { baselineMember } from '../anomaly/rolling-baseline.js';
 import { emitCostRecorded } from './event-router-emitter.js';
 import { eventsPerMinuteKey, EVENTS_PER_MINUTE_TTL_SECONDS } from './live-counters.js';
-import { projectSpendKey, PROJECT_SPEND_TTL_SECONDS } from '../budget/budget-state.js';
+import {
+  ADD_SPEND_SCRIPT,
+  projectSpendKey,
+  PROJECT_SPEND_TTL_SECONDS,
+  spendRestKey,
+} from '../budget/budget-state.js';
 import type pg from 'pg';
 
 // The agent hook's presence heartbeat (fired on every Claude Code hook, up
@@ -319,28 +324,34 @@ export class MeteringEngine {
         scopes.push({ type: 'organization', id: event.organization_id });
       }
 
+      // The totals are whole cents. What is less than a cent stays in
+      // cost_rest_microcents until it makes a full one (migration 011).
       for (const scope of scopes) {
         await client.query(
           `INSERT INTO cost_ledger (
             scope_type, scope_id, parent_scope_id,
             total_cost_cents, total_input_tokens, total_output_tokens,
             total_cache_read_tokens, total_events, budget_spent_cents,
-            period_start, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $4, date_trunc('month', NOW()), NOW())
+            cost_rest_microcents, period_start, updated_at
+          ) VALUES ($1, $2, $3, $4::bigint / 1000000, $5, $6, $7, 1, $4::bigint / 1000000,
+            $4::bigint % 1000000, date_trunc('month', NOW()), NOW())
           ON CONFLICT (scope_type, scope_id, period_start)
           DO UPDATE SET
-            total_cost_cents = cost_ledger.total_cost_cents + $4,
+            total_cost_cents = cost_ledger.total_cost_cents
+              + (cost_ledger.cost_rest_microcents + $4::bigint) / 1000000,
             total_input_tokens = cost_ledger.total_input_tokens + $5,
             total_output_tokens = cost_ledger.total_output_tokens + $6,
             total_cache_read_tokens = cost_ledger.total_cache_read_tokens + $7,
             total_events = cost_ledger.total_events + 1,
-            budget_spent_cents = cost_ledger.budget_spent_cents + $4,
+            budget_spent_cents = cost_ledger.budget_spent_cents
+              + (cost_ledger.cost_rest_microcents + $4::bigint) / 1000000,
+            cost_rest_microcents = (cost_ledger.cost_rest_microcents + $4::bigint) % 1000000,
             updated_at = NOW()`,
           [
             scope.type,
             scope.id,
             scope.parent ?? null,
-            event.cost_cents,
+            event.cost_microcents,
             event.input_tokens,
             event.output_tokens,
             event.cache_read_tokens,
@@ -375,8 +386,9 @@ export class MeteringEngine {
 
     // Atomic budget spend updates
     const spendKey = projectSpendKey(event.project_id);
-    pipeline.incrby(spendKey, event.cost_cents);
-    pipeline.expire(spendKey, PROJECT_SPEND_TTL_SECONDS);
+    pipeline.eval(
+      ADD_SPEND_SCRIPT, 2, spendKey, spendRestKey(spendKey), event.cost_microcents, PROJECT_SPEND_TTL_SECONDS,
+    );
     pipeline.incrby(
       `budget:agent:${event.agent_id}:session:${event.session_id}:spent_cents`,
       event.cost_cents,
@@ -445,7 +457,7 @@ export class MeteringEngine {
       total_cost_cents: string;
       total_events: string;
     }>(
-      `SELECT COALESCE(SUM(cost_cents), 0) as total_cost_cents,
+      `SELECT COALESCE(div(SUM(cost_microcents), 1000000)::bigint, 0) as total_cost_cents,
               COUNT(*) as total_events
        FROM cost_events
        WHERE agent_id = $1 AND session_id = $2`,

@@ -24,7 +24,7 @@ export async function computeROI(
     session_count: string;
   }>(
     `SELECT
-      COALESCE(SUM(cost_cents), 0) as total_cost_cents,
+      COALESCE(div(SUM(cost_microcents), 1000000)::bigint, 0) as total_cost_cents,
       COUNT(DISTINCT session_id) as session_count
      FROM cost_events
      WHERE feature_id = $1 AND project_id = $2`,

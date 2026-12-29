@@ -4,6 +4,7 @@
 // =============================================================================
 
 import { query } from '../database.js';
+import { wholeCents } from '../metering/cost-calculator.js';
 import type { ChargebackReport, ChargebackLineItem } from '../types.js';
 import { randomUUID } from 'node:crypto';
 
@@ -25,7 +26,8 @@ export async function generateReport(
   let sql = `
     SELECT
       ${scopeColumn} as scope_id,
-      SUM(cost_cents) as total_cost_cents,
+      div(SUM(cost_microcents), 1000000)::bigint as total_cost_cents,
+      SUM(cost_microcents) as total_cost_microcents,
       COUNT(*) as total_events,
       SUM(input_tokens) as total_input_tokens,
       SUM(output_tokens) as total_output_tokens
@@ -45,6 +47,7 @@ export async function generateReport(
   const result = await query<{
     scope_id: string;
     total_cost_cents: string;
+    total_cost_microcents: string;
     total_events: string;
     total_input_tokens: string;
     total_output_tokens: string;
@@ -57,7 +60,7 @@ export async function generateReport(
       model: string;
       model_cost: string;
     }>(
-      `SELECT model, SUM(cost_cents) as model_cost
+      `SELECT model, div(SUM(cost_microcents), 1000000)::bigint as model_cost
        FROM cost_events
        WHERE ${scopeColumn} = $1
          AND created_at >= $2::date
@@ -91,7 +94,7 @@ export async function generateReport(
     period_end: periodEnd,
     line_items: lineItems,
     summary: {
-      total_cost_cents: lineItems.reduce((s, i) => s + i.total_cost_cents, 0),
+      total_cost_cents: wholeCents(result.rows.map((r) => r.total_cost_microcents)),
       total_events: lineItems.reduce((s, i) => s + i.total_events, 0),
       total_savings_cents: 0, // Populated from cache savings
     },

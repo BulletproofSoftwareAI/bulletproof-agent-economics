@@ -275,6 +275,29 @@ your own tiers**, then `PRICING_<TIER>_INPUT/OUTPUT/CACHE` env overrides
 migration-tracking table records applied migrations. In Docker, use the
 `migrations` build target.
 
+### Calls under one cent
+
+`cost_events.cost_microcents` holds the exact cost (1 cent = 1,000,000 micro-cents). Every total is
+in whole cents, rounded down once:
+
+- `cost_ledger.total_cost_cents` and `budget_spent_cents` stay in cents. `cost_rest_microcents`
+  (migration 011) is the part of a cent not yet in them. The API returns it with the ledger row.
+- In Redis, `econ:budget:project:<id>:<YYYY-MM>:spent_cents` stays in cents, and
+  `...:spent_rest_microcents` beside it holds the part of a cent.
+- Chargeback, ROI, trends, the live cost rate and the agent and project views sum
+  `cost_microcents`.
+
+Upgrade: run the migrations before the new API starts (Docker Compose does). Ledger rows, Redis
+counters and caps keep their values and their unit. Ledger rows and counters do not get back what
+earlier versions rounded away, so for the month of the upgrade the ledger can be lower than
+chargeback, which reads the exact cost of each event since migration 009. Budgets of projects with
+many small calls now rise faster and can reach their thresholds. Going back to an earlier version is
+possible: it reads and adds whole cents.
+
+Still in whole cents per event: the anomaly check (an agent whose calls all cost less than one cent
+has a baseline of 0 and is never reported), the agent session counter in Redis, the `cost_cents` in
+audit and event-router messages, and `daily_cost_summary.total_cost_cents`.
+
 ### Materialized view
 
 `daily_cost_summary` (migration 006) aggregates daily cost per project / agent /

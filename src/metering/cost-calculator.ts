@@ -92,8 +92,8 @@ export function computeCostMicroCents(
  * Compute cost in integer cents for an LLM call.
  *
  * LOSSY BY DEFINITION — floors to whole cents, so any call under 1 cent returns
- * 0. Retained because cost_events.cost_cents, the ledger, the dashboards and
- * the anomaly baseline all still read it. For anything that sums, use
+ * 0. Retained because cost_events.cost_cents, the cost estimates and the
+ * anomaly baseline still use it. For anything that sums, use
  * computeCostMicroCents() instead; see migration 009.
  *
  * Formula: cost_cents = floor(micro_cents / 1_000_000)
@@ -118,6 +118,14 @@ export function computeCostCents(
     pricing,
   );
   return Math.floor(micro / 1_000_000);
+}
+
+/**
+ * Whole cents in a sum of micro-cent amounts (as Postgres returns them, in text):
+ * added up exactly, rounded down once.
+ */
+export function wholeCents(microCents: string[]): number {
+  return Number(microCents.reduce((sum, m) => sum + BigInt(m), 0n) / 1_000_000n);
 }
 
 /**

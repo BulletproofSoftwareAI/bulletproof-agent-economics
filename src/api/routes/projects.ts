@@ -23,7 +23,7 @@ router.get('/projects/:id', authMiddleware, async (req, res) => {
     );
 
     const agentsResult = await query(
-      `SELECT agent_id, SUM(cost_cents) as total_cost_cents, COUNT(*) as total_events
+      `SELECT agent_id, div(SUM(cost_microcents), 1000000)::bigint as total_cost_cents, COUNT(*) as total_events
        FROM cost_events
        WHERE project_id = $1 AND created_at >= date_trunc('month', NOW())
        GROUP BY agent_id

@@ -45,6 +45,7 @@ vi.mock('../../database.js', () => ({
 // getRedis().pipeline() returns a chainable stub whose exec() resolves.
 const pipelineStub = {
   incrby: vi.fn().mockReturnThis(),
+  eval: vi.fn().mockReturnThis(),
   expire: vi.fn().mockReturnThis(),
   zadd: vi.fn().mockReturnThis(),
   publish: vi.fn().mockReturnThis(),

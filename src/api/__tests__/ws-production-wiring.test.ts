@@ -19,7 +19,7 @@ let captured: { recordCostEvent: (i: typeof meterInput) => Promise<unknown> } | 
 
 function makePipeline() {
   const p = {
-    incrby: () => p, expire: () => p, zadd: () => p, publish: () => p,
+    incrby: () => p, eval: () => p, expire: () => p, zadd: () => p, publish: () => p,
     exec: async () => [],
   };
   return p;

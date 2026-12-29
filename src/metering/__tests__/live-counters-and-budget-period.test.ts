@@ -12,6 +12,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import { fakeAddSpend } from './fake-spend-script.js';
 
 const store = new Map<string, string>();
 const ttl = new Map<string, number>();
@@ -20,6 +21,7 @@ function makePipeline() {
   const ops: Array<() => void> = [];
   const p = {
     incrby(key: string, n: number) { ops.push(() => store.set(key, String(parseInt(store.get(key) ?? '0', 10) + n))); return p; },
+    eval(_s: string, _n: number, spent: string, rest: string, micro: number, seconds: number) { ops.push(() => fakeAddSpend(store, spent, rest, micro, seconds, ttl)); return p; },
     expire(key: string, seconds: number) { ops.push(() => ttl.set(key, seconds)); return p; },
     zadd() { return p; },
     publish() { return p; },
@@ -88,6 +90,17 @@ describe('project budget spend is per calendar month', () => {
     const november = await getProjectBudget('p1');
     expect(november.spent_cents).toBe(0);
     expect(november.cap_cents).toBe(1000);
+  });
+
+  it('adds up calls under one cent, on top of a counter that was already running', async () => {
+    vi.setSystemTime(new Date('2026-10-20T12:00:00Z'));
+    await setProjectBudgetCap('p4', 1000);
+    store.set('budget:project:p4:2026-10:spent_cents', '500');
+    const engine = new MeteringEngine();
+    for (let i = 0; i < 200; i++) { // 0.255 cents each
+      await engine.recordCostEvent({ ...event('p4'), routed_tier: 'haiku', input_tokens: 750, output_tokens: 360 });
+    }
+    expect(await getProjectBudget('p4')).toEqual({ spent_cents: 551, cap_cents: 1000, pct_used: 55 });
   });
 
   it('gives the monthly spend key a TTL so old months expire', async () => {
