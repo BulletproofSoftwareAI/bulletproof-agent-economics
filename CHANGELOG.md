@@ -32,10 +32,11 @@ read "Before you upgrade" first.
   `src/api/routes/__tests__/health-v1.test.ts`.
 
 ### Changed
-- **Health answers 503 once a query could not reach the database**, until a query succeeds again
-  (it always answered 200). With the 1.2.0 image the compose healthcheck then reports the container
-  unhealthy. A service without traffic notices an outage only at its next query. The older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps its
-  `ok` value when healthy and can now also be `degraded` or `down`.
+- **Health answers 503 after a query or the connection pool failed to reach the database**, until a
+  query succeeds again (it always answered 200). The route does not ask the database itself, so an
+  outage can show late. With the 1.2.0 image the compose healthcheck then reports the container
+  unhealthy. The older fields (`service`, `timestamp`, `audit_forwarder`) are kept; `status` keeps
+  its `ok` value when healthy and can now also be `degraded` or `down`.
 - The startup log names `GET /health`.
 - `cost_ledger` rows in API answers have one more field, `cost_rest_microcents` (migration 011).
 - **`helmet` 8.3.0 → 9.0.0** (#80), a major version. The security headers this service sends are
