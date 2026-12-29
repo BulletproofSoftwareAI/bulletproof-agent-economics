@@ -71,7 +71,7 @@ curl -s -X PUT http://localhost:8097/economics/projects/proj-42/budget \
 ```
 
 `cap_cents` must be a positive integer (anything else gets 400). The cap applies
-to the current calendar month (UTC). Stored defaults if omitted:
+to the current calendar month (in the time zone of the database session). Stored defaults if omitted:
 `period_type=monthly`, `inheritance_strategy=POOL`, thresholds `60/80/90/100`,
 `alert_channels=["slack"]`.
 

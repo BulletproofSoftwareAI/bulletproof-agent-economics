@@ -176,7 +176,7 @@ and issuer `agent-economics`.
 ### Budget thresholds (monitoring only)
 
 A project cap is set with `PUT /economics/projects/:id/budget` and applies to
-the project's spend in the current calendar month (UTC). Spend is counted in
+the project's spend in the current calendar month (in the time zone of the database session). Spend is counted in
 Redis, one key per month, so a new month starts at 0. After each cost event is
 recorded, the service compares the month's spend with the cap using these
 thresholds (the same for every project):
