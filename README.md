@@ -113,8 +113,8 @@ and listed in [CHANGELOG.md](CHANGELOG.md). To update: stop every running API in
 release, run `npm ci && npm run build && npm run migrate`, then start. With Docker Compose, run
 `docker compose stop economics-api`, pull the new release and run `docker compose up -d --wait`:
 `compose.yaml` runs the `migrations` job before the API. Migrations are idempotent and tracked. `compose.yaml` pins images by digest, which exists only
-after a release is published. At a release's own tag it therefore names older images (1.1.7 at tag
-`v1.1.8`) or builds from the source (`v1.1.7`); `main` names the new ones once they are pinned
+after a release is published. At a release's own tag it therefore names older images (1.1.8 at tag
+`v1.2.0`) or builds from the source (`v1.1.7`); `main` names the new ones once they are pinned
 there. The `image:` lines show which version you get.
 
 Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
