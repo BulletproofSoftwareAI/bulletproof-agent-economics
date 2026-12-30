@@ -146,10 +146,10 @@ npx vitest run       # tests
 
 ## Media
 
-Generated overview media (NotebookLM) lives in [`media/`](media/): a slide deck,
+Overview media lives in [`media/`](media/): a slide deck,
 an explainer video, and a briefing document. The overview infographic is in
-[`docs/media/`](docs/media/). The deck, video and briefing describe 1.1.6 as shipped in
-Bulletproof suite v1.0.0 (2026-11-28); the infographic was regenerated on 2026-12-17.
+[`docs/media/`](docs/media/). The infographic, deck and briefing describe 1.2.0;
+the video still describes 1.1.6.
 
 ## License
 
