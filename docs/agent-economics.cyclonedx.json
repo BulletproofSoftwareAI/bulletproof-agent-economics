@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:808cda65-f054-47fe-b512-6bf854bc7ed5",
+  "serialNumber": "urn:uuid:326e2e86-254c-43d1-8d21-0f423387a56c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-29T05:01:35.273Z",
+    "timestamp": "2026-12-31T10:46:34.548Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.2.0",
+      "bom-ref": "agent-economics@1.2.1",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.2.0",
+      "purl": "pkg:npm/agent-economics@1.2.1",
       "properties": [],
       "externalReferences": []
     }
@@ -2668,19 +2668,19 @@
       ]
     },
     {
-      "bom-ref": "ws@8.23.2",
+      "bom-ref": "ws@8.23.4",
       "type": "library",
       "name": "ws",
-      "version": "8.23.2",
+      "version": "8.23.4",
       "scope": "required",
       "author": "Einar Otto Stangvik <einaros@gmail.com> (http://2x.io)",
       "description": "Simple to use, blazing fast and thoroughly tested websocket client and server for Node.js",
-      "purl": "pkg:npm/ws@8.23.2",
+      "purl": "pkg:npm/ws@8.23.4",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/ws/-/ws-8.23.2.tgz"
+          "url": "https://registry.npmjs.org/ws/-/ws-8.23.4.tgz"
         },
         {
           "type": "vcs",
@@ -2694,7 +2694,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "93c65cec7b2aa513876caa501ca2ebc219b10a3b508e29d068cd3ef4a4e632fc25fa42af2ca4b70d95af25870155c7356d15f4968f53d33815c2699c950f55ee"
+          "content": "7c2bc15bde74b023d0771b7d867c4cbc135f12ea155feca85f8ec07c557596b3641f65156b9d5e93d338e0c6cd62a27cc8be9a901dc935dcd26068de0efdc333"
         }
       ],
       "licenses": [
@@ -2750,7 +2750,7 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.2.0",
+      "ref": "agent-economics@1.2.1",
       "dependsOn": [
         "cors@2.8.6",
         "express@5.3.0",
@@ -2760,7 +2760,7 @@
         "jsonwebtoken@9.0.3",
         "nodemailer@10.6.5",
         "pg@8.23.1",
-        "ws@8.23.2",
+        "ws@8.23.4",
         "zod@4.6.7"
       ]
     },
@@ -3230,7 +3230,7 @@
       "dependsOn": []
     },
     {
-      "ref": "ws@8.23.2",
+      "ref": "ws@8.23.4",
       "dependsOn": []
     },
     {

@@ -51,7 +51,7 @@ Verify:
 curl -s http://localhost:8097/health
 # {"service":"agent-economics","timestamp":"...",
 #  "audit_forwarder":{"enabled":false,"reason":"disabled (set AUDIT_FORWARDER_ENABLED=true to forward audit events)"},
-#  "contract":"health/v1","name":"agent-economics","version":"1.2.0","status":"ok",
+#  "contract":"health/v1","name":"agent-economics","version":"1.2.1","status":"ok",
 #  "checks":[{"name":"database","status":"ok","detail":"no connection error seen"},
 #            {"name":"audit_forwarder","status":"off","detail":"not configured"}]}
 ```
