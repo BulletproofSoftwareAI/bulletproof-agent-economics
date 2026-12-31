@@ -10,8 +10,8 @@ It reports. It does not block, slow down or downgrade any call.
 
 ## What it does
 
-- **Metering.** Each cost event is tokens times price. The price table is in cents for each million units and can be changed or extended. Money is never computed in floating point.
-- **Budgets.** One monthly cap for each project. After each event the month's spend is compared with the cap. Crossing 60, 80, 90 or 100 percent sends a `budget_update` message over WebSocket and an audit event. The messages are named `ALLOW`, `DOWNGRADE`, `THROTTLE` and `BLOCK`, but nothing is blocked: they are advice for whoever listens.
+- **Metering.** Each cost event is tokens times price. The price table is in cents for each million units and can be changed or extended. The cost of an event is never computed in floating point.
+- **Budgets.** One monthly cap for each project. After each event the month's spend is compared with the cap. A `budget_update` message over WebSocket carries the spend. From 80, 90 and 100 percent it names `DOWNGRADE`, `THROTTLE` or `BLOCK`, but nothing is blocked: they are advice for whoever listens. From 60 percent there is only a warning in the audit events.
 - **Model routing.** `POST /economics/route` recommends a tier by capability and cost. The caller decides.
 - **Chargeback.** Reports as JSON or CSV for a project, agent, department or organization.
 - **Unusual costs.** An event that costs at least ten times the agent's average of the last seven days is flagged.
