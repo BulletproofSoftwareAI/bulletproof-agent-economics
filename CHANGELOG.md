@@ -6,6 +6,10 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+### Changed
+
+- **New overview picture, briefing and slide deck.** They describe 1.2.0 (before: 1.1.6). The video is still the one for 1.1.6.
+
 ### Fixed
 - Audit events sent again from the spool carry their time as an ISO time. A date in another form, which can hold a
   comment of any length, was sent as it stood in the spool file.
