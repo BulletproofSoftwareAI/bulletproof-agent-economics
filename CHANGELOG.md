@@ -8,6 +8,7 @@ All notable changes to this project are documented here. Versions follow
 
 ### Changed
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
+- The images are built on a newer `node:26-alpine` (Node 26.15.1).
 
 ## 1.2.1 — 2026-12-31
 
