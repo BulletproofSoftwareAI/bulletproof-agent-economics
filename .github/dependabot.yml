@@ -1,9 +1,12 @@
 version: 2
+# cooldown: a bad release is usually found within days, so version updates wait 14 days; security updates do not wait.
 updates:
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
     ignore:
       # @types/node follows the oldest Node major the package supports and CI
       # runs (22, engines ">=22"). A newer major types APIs that Node 22 does
@@ -14,19 +17,27 @@ updates:
     directory: "/src/dashboard"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
   # Base images are pinned by digest; this proposes digest bumps for patch releases.
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
   - package-ecosystem: "docker"
     directory: "/src/dashboard"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 14
     groups:
       # CodeQL fails a run whose github/codeql-action steps (init, autobuild,
       # analyze, upload-sarif) are on different versions, so bump them together.
