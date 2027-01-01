@@ -359,7 +359,7 @@ it automatically.
 - Error responses hide internal detail when `NODE_ENV=production`.
 - Both container images run as **non-root** (`node` for API/migrations,
   `nginx`/UID 101 for the dashboard).
-- Container images for 1.2.0 (Trivy, 2026-12-29, linux/amd64 and linux/arm64):
+- Container images for 1.2.1 (Trivy, 2026-12-31, linux/amd64 and linux/arm64):
   **0 critical / 0 high** in the api, migrations and dashboard images, nothing
   accepted. See
   [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPTED-RISK.md).

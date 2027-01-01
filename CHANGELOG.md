@@ -6,9 +6,16 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+## 1.2.1 — 2026-12-31
+
+### Security
+- **`ws` 8.23.2 → 8.23.4**, the library behind the live metrics feed. It corrects CVE-2026-162250 and
+  CVE-2026-162251, both rated HIGH.
+
 ### Changed
 
 - **New overview picture, briefing and slide deck.** They describe 1.2.0 (before: 1.1.6). The video is still the one for 1.1.6.
+- `compose.yaml` pulls the 1.2.0 images. It names them until the 1.2.1 images are published and pinned.
 
 ### Fixed
 - Audit events sent again from the spool carry their time as an ISO time. A date in another form, which can hold a

@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.2.0** (`package.json` version). Regenerated 2026-12-29 with npm 11.20.0 for the 1.2.0 runtime dependency updates (`helmet` 9 and others, below): 82 components, as in 1.1.8 (1.1.5 to 1.1.7 listed 81; 1.1.0 to 1.1.4 listed 84). The image ships 115 runtime packages, so `npm sbom --omit dev` leaves 33 out, `uuid` among them; see "What the JSON leaves out" below.
+**Release: 1.2.1** (`package.json` version). Regenerated 2026-12-31 with npm 11.20.0 for the `ws` update: 82 components, as in 1.2.0 and 1.1.8 (1.1.5 to 1.1.7 listed 81; 1.1.0 to 1.1.4 listed 84). The image ships 115 runtime packages, so `npm sbom --omit dev` leaves 33 out, `uuid` among them; see "What the JSON leaves out" below.
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,7 +16,7 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.2.0`) come from `package.json` either way.
+(`pkg:npm/agent-economics@1.2.1`) come from `package.json` either way.
 
 ## Summary
 
@@ -47,7 +47,7 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 | `nodemailer` | 10.6.5 | MIT-0 |
 | `pg` | 8.23.1 | MIT |
 | `uuid` | 14.0.3 | MIT |
-| `ws` | 8.23.2 | MIT |
+| `ws` | 8.23.4 | MIT |
 | `zod` | 4.6.7 | MIT |
 
 > 1.1.0 removed `better-sqlite3` (the SQLite audit bus was replaced by the
@@ -84,6 +84,10 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 > `semver` (7.7.4 → 7.8.6). No package joins or leaves the list.
 > `npm audit --omit=dev` still reports 0 vulnerabilities, at the root and in `src/dashboard`
 > (audit run 2026-12-29).
+>
+> 1.2.1 updates `ws` (8.23.2 → 8.23.4). No package joins or leaves the list.
+> `npm audit --omit=dev` reports 0 vulnerabilities, at the root and in `src/dashboard`
+> (audit run 2026-12-31).
 
 ## What the JSON leaves out
 
