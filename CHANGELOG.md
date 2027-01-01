@@ -6,6 +6,9 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+### Changed
+- `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
+
 ## 1.2.1 — 2026-12-31
 
 ### Security
