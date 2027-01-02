@@ -248,7 +248,7 @@ export class MeteringEngine {
   /**
    * REQ-057: check the project's budget and the agent's limit after this event.
    * Populates the dashboard's Alert Feed (WSBudgetUpdate) via
-   * BudgetController's onEvent callback, wired by server.ts. One failing does
+   * BudgetController's onBudgetUpdate callback, wired by server.ts. One failing does
    * not keep the other from being checked.
    */
   private async checkBudget(event: CostEvent): Promise<void> {

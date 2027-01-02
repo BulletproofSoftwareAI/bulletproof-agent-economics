@@ -42,7 +42,7 @@ const spend = (cents: number, cap = 1000) => {
 
 let controller: InstanceType<typeof BudgetController>;
 const emit = vi.fn();
-const onEvent = vi.fn();
+const onBudgetUpdate = vi.fn();
 
 beforeEach(() => {
   claimed.clear();
@@ -51,12 +51,12 @@ beforeEach(() => {
   spend(0);
   fetchMock.mockClear();
   emit.mockClear();
-  onEvent.mockClear();
+  onBudgetUpdate.mockClear();
   vi.stubGlobal('fetch', fetchMock);
   config.eventRouterUrl = 'http://127.0.0.1:9';
   config.eventRouterToken = `EXAMPLE-${Date.now()}`;
   controller = new BudgetController({ emit } as unknown as Bridge);
-  controller.onEvent(onEvent);
+  controller.onBudgetUpdate(onBudgetUpdate);
 });
 
 describe('project alerts', () => {
@@ -71,8 +71,8 @@ describe('project alerts', () => {
       scope_type: 'project', scope_id: 'p', threshold_action: 'WARN', spent_cents: 850, cap_cents: 1000, pct_used: 85,
     });
     expect(emit).toHaveBeenCalledTimes(2);
-    expect(onEvent.mock.calls.filter(([u]) => u.threshold_action !== null)).toHaveLength(2);
-    expect(onEvent.mock.calls.filter(([u]) => u.threshold_action === null)).toHaveLength(5); // the figures go on
+    expect(onBudgetUpdate.mock.calls.filter(([u]) => u.threshold_action !== null)).toHaveLength(2);
+    expect(onBudgetUpdate.mock.calls.filter(([u]) => u.threshold_action === null)).toHaveLength(5); // the figures go on
 
     spend(1000);
     await controller.checkBudget('p');
@@ -142,7 +142,7 @@ describe('arguments of checkBudget that 1.2.1 had', () => {
     spend(500);
     await expect(check('p', 'a', 's', 'opus', { threshold_pause_pct: 50 })).rejects.toThrow(/BUDGET_THRESHOLD_.*_PAUSE_PCT/);
     await expect(check('p', undefined, undefined, undefined, { threshold_pause_pct: 50 })).rejects.toThrow(TypeError);
-    expect(onEvent).not.toHaveBeenCalled();
+    expect(onBudgetUpdate).not.toHaveBeenCalled();
     expect(claimed.size).toBe(0);
   });
 
@@ -155,6 +155,17 @@ describe('arguments of checkBudget that 1.2.1 had', () => {
     expect((await check('p')).action).toBe('BLOCK');
     expect((await check('p', undefined)).action).toBe('BLOCK');
   });
+});
+
+it('refuses a handler registered with onEvent, which would never see action BLOCK', async () => {
+  const old = vi.fn();
+  const register = controller.onEvent as unknown as (handler: unknown) => void; // as from JavaScript
+  expect(() => register.call(controller, old)).toThrow(/replaced by onBudgetUpdate\(\).*threshold_action/);
+  expect(() => register.call(controller, old)).toThrow(TypeError);
+  spend(1000);
+  await controller.checkBudget('p');
+  expect(old).not.toHaveBeenCalled();
+  expect(onBudgetUpdate).toHaveBeenCalled(); // the registered handler stays
 });
 
 describe('agent alerts', () => {

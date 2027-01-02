@@ -39,7 +39,8 @@ alert. Settings, routes and exports that had no effect are removed: read "Before
   **Limits per agent stop applying**: 1.2.1 has no reservation route, so it answers 404 and refuses
   nothing. The new alerts stop too.
 - **If you import this package as a library**, read "Removed from the library" below.
-  `checkBudget()` with more than the project id now fails with a `TypeError`.
+  `checkBudget()` with more than the project id, and `BudgetController.onEvent()`, now fail with a
+  `TypeError`.
 - **If you read `threshold_action` from `budget_update` messages:** it is now set once per threshold and
   month, not in every message, and `DOWNGRADE` is now `WARN`. The audit events for thresholds also come
   once. `project_id` is missing in messages about an agent's limit.
@@ -80,12 +81,12 @@ Changed methods of classes that stay:
   project's spend of the month in Redis and returned the new figures. Instead:
   `MeteringEngine.recordCostEvent`, which stores the event and adds its cost; then `checkBudget(projectId)`
   for the figures. Do not add the amount a second time.
-- **`BudgetController.onEvent`**: the handler gets other fields: `scope_type` and `scope_id` instead of
-  `project_id`, `threshold_action` instead of `action`, and no `remaining_cents` or `anomaly`.
+- **`BudgetController.onEvent(handler)`** called the handler with the result of every check. It now gives
+  a `TypeError`. Instead: `onBudgetUpdate(handler)`, whose handler gets other fields: `scope_type`
+  and `scope_id` instead of `project_id`, `threshold_action` instead of `action`, and no `remaining_cents` or `anomaly`.
   `threshold_pct` was the percentage spent and is now the threshold reached; the percentage is in
-  `pct_used`. A handler that waits for `action === 'BLOCK'` never runs its branch: change it to
-  `threshold_action === 'BLOCK'`, which comes once per month and cap. There is no call for a project
-  without a cap. Audit events for thresholds come once as well.
+  `pct_used`. Change `action === 'BLOCK'` to `threshold_action === 'BLOCK'`, which comes once per month
+  and cap. There is no call for a project without a cap. Audit events for thresholds come once as well.
 - **`ModelRouter.overrideRoute({ agentId, taskDescription, overrideTier, overrideBy, rationale })`**
   returned a decision for the tier you named and wrote it to the routing history and the audit events. It
   changed no later recommendation. Instead: use your tier, and send it in the cost event as `routed_tier`
@@ -109,7 +110,7 @@ Exports that are gone:
   replacement: use the prompt cache of your model provider, and send `cache_read_tokens` in the cost event.
 - `CacheInvalidator` (`onGitCommit`): deleted the file cache of an old commit. Not needed without the cache.
 - `AlertDispatcher` (`dispatch`): sent a message to Slack, email or a webhook. Instead: `budget.threshold`
-  at the Event Router, `onEvent`, or your own sender.
+  at the Event Router, `onBudgetUpdate`, or your own sender.
 
 Types:
 - Gone with the above: `BudgetConfig`, `InheritanceStrategy`, `CacheLayer`, `CacheHit`, `CacheMiss`,

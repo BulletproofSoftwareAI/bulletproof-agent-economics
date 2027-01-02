@@ -70,8 +70,20 @@ export class BudgetController {
   /**
    * Register a callback for budget figures and alerts (used by WebSocket publisher).
    */
-  onEvent(handler: (update: BudgetUpdate) => void): void {
+  onBudgetUpdate(handler: (update: BudgetUpdate) => void): void {
     this.onBudgetEvent = handler;
+  }
+
+  /**
+   * Up to 1.2.1 this registered a handler that got `action` and `project_id`.
+   * Such a handler would wait for `action === 'BLOCK'` forever, so it is refused.
+   * @deprecated Use onBudgetUpdate().
+   */
+  onEvent(..._withdrawn: never[]): never {
+    throw new TypeError(
+      'BudgetController.onEvent() was replaced by onBudgetUpdate(), whose handler gets other fields: '
+      + 'test threshold_action instead of action, and scope_type and scope_id instead of project_id.',
+    );
   }
 
   /**

@@ -163,7 +163,7 @@ export function wireAuditedSystems(
   });
 
   const budgetController = new BudgetController(auditBridge);
-  budgetController.onEvent((update) => {
+  budgetController.onBudgetUpdate((update) => {
     const isProject = update.scope_type === 'project';
     broadcast(
       {
