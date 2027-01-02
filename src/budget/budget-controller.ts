@@ -81,8 +81,20 @@ export class BudgetController {
    *   90-99% → THROTTLE
    *   >=100% → BLOCK
    * The action is advice to the caller. Nothing here stops a call.
+   *
+   * Up to 1.2.1 an agent, a session, a tier and thresholds for this one call
+   * could follow. Ignoring them could turn a BLOCK into an ALLOW, so a call that
+   * still has them is refused, from JavaScript too.
    */
-  async checkBudget(projectId: string): Promise<BudgetDecision> {
+  async checkBudget(projectId: string, ...withdrawn: never[]): Promise<BudgetDecision> {
+    if (withdrawn.some((argument) => argument !== undefined)) {
+      throw new TypeError(
+        'checkBudget() takes the project id only. Thresholds for one call and the session cap are no longer '
+        + 'supported: set BUDGET_THRESHOLD_MONITOR_PCT, _WARN_PCT, _THROTTLE_PCT and _PAUSE_PCT for the service, '
+        + 'or compare threshold_pct (the percentage spent) in the result with your own threshold.',
+      );
+    }
+
     // The month of the spend key getProjectBudget() reads (projectSpendKey).
     const period = new Date().toISOString().slice(0, 7);
     const { spent_cents, cap_cents, pct_used } = await getProjectBudget(projectId);

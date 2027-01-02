@@ -133,6 +133,30 @@ describe('project alerts', () => {
   });
 });
 
+describe('arguments of checkBudget that 1.2.1 had', () => {
+  // As a JavaScript caller sees it: no compiler in the way.
+  const check = (...args: unknown[]) =>
+    (controller.checkBudget as (...a: unknown[]) => Promise<{ action: string }>).apply(controller, args);
+
+  it('refuses thresholds for one call instead of answering ALLOW without them', async () => {
+    spend(500);
+    await expect(check('p', 'a', 's', 'opus', { threshold_pause_pct: 50 })).rejects.toThrow(/BUDGET_THRESHOLD_.*_PAUSE_PCT/);
+    await expect(check('p', undefined, undefined, undefined, { threshold_pause_pct: 50 })).rejects.toThrow(TypeError);
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(claimed.size).toBe(0);
+  });
+
+  it('refuses agent, session and tier, whose session cap is no longer checked', async () => {
+    await expect(check('p', 'a', 's', 'opus')).rejects.toThrow(/takes the project id only/);
+  });
+
+  it('answers a call with the project id only', async () => {
+    spend(1000);
+    expect((await check('p')).action).toBe('BLOCK');
+    expect((await check('p', undefined)).action).toBe('BLOCK');
+  });
+});
+
 describe('agent alerts', () => {
   it('sends one per threshold of the agent\'s limit, and none without a limit', async () => {
     await controller.checkAgentLimit('a');

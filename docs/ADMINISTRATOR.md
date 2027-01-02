@@ -239,8 +239,10 @@ alert goes out:
   payload has `scope_type`, `scope_id`, `period`, `threshold_pct`, `threshold_action`, `spent_cents`,
   `cap_cents` and `pct_used`.
 
-It is sent once, also with several requests at a time or after a restart. A new month or a changed cap
-starts again. If one event passes several thresholds, each has its alert.
+It is sent once, also with several requests at a time or after a restart. A new month starts again, and
+so does a cap that was not used before in that month. Going back to an earlier cap does not: after a
+change from 10 to 40 and back to 10, the thresholds already reported at 10 are not reported again that
+month. If one event passes several thresholds, each has its alert.
 
 - The Event Router gets one attempt. A failure is logged as an error and the alert is not sent again.
   `GET .../budget` lists the last 20 alerts of a project or agent, sent or not.
@@ -290,6 +292,100 @@ your own tiers**, then `PRICING_<TIER>_INPUT/OUTPUT/CACHE` env overrides
 migration-tracking table records applied migrations. In Docker, use the
 `migrations` build target.
 
+### Upgrade, and back to 1.2.1
+
+Check first. Migration 014 drops the view `daily_cost_summary`, and stops if another view is built on
+it. This lists such views (no row: nothing stops it):
+
+```sql
+SELECT DISTINCT r.ev_class::regclass AS built_on_it
+FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid
+WHERE d.classid = 'pg_rewrite'::regclass
+  AND d.refobjid = to_regclass('daily_cost_summary')
+  AND r.ev_class <> d.refobjid;
+```
+
+For each one, save its definition (`SELECT pg_get_viewdef('<view>'::regclass, true);`), drop it, and
+make it again on `cost_events` after the upgrade. Functions and reports that read `daily_cost_summary`
+are not listed; they fail after the upgrade.
+
+With Docker Compose, in the folder of `compose.yaml`:
+
+```bash
+docker compose exec postgres psql -U economics -d agent_economics    # run the check above, then \q
+cp compose.yaml compose.before-upgrade.yaml                          # for the way back
+docker compose stop economics-api
+docker compose exec -T postgres pg_dump -U economics -Fc agent_economics > before-upgrade.dump
+git pull                                                             # the new release
+docker compose pull
+docker compose run --rm migrations                                   # ends with "All migrations applied successfully."
+docker compose up -d --wait
+```
+
+From source, with `DATABASE_URL` also set in the shell:
+
+```bash
+psql "$DATABASE_URL"                                                 # run the check above, then \q
+# stop every API instance, then:
+pg_dump -Fc -d "$DATABASE_URL" > before-upgrade.dump
+git pull
+npm ci && npm run build
+node --env-file=.env dist/run-migrations.js                          # ends with "All migrations applied successfully."
+node --env-file=.env dist/api/server.js
+```
+
+Before `docker compose pull`, look at the `image:` lines of `compose.yaml`: they must name the new version.
+Look at the dump before you go on: it must not be empty. Redis is not in it, and the migrations do not
+touch Redis. If a migration stops, its own changes are undone and the earlier ones stay. Correct the
+cause and run the migrations again, or go back.
+
+**Back to 1.2.1.** Stop every API instance, then start 1.2.1 on the same database:
+
+```bash
+# Docker Compose
+docker compose stop economics-api
+docker compose -f compose.before-upgrade.yaml up -d --wait
+# From source
+git checkout v1.2.1 && npm ci && npm run build && node --env-file=.env dist/api/server.js
+```
+
+- **Limits per agent stop applying.** 1.2.1 has no reservation route and answers 404. A caller that goes
+  on after a 404 is no longer held to any limit; one that treats it as a refusal stays stopped. The limits
+  stay stored and apply again after the next upgrade.
+- Alerts of budget thresholds are no longer sent or stored.
+- The tables and the column of migration 014 stay and do no harm. `daily_cost_summary` stays away;
+  1.2.1 does not read it. If you need it, run the SQL of `migrations/012_daily_summary_exact_cost.sql`, and
+  drop the view again before you upgrade.
+- The backup is for a damaged database only. Restoring it loses every cost event since:
+  `docker compose exec -T postgres pg_restore -U economics -d agent_economics --clean --if-exists -1 < before-upgrade.dump`.
+
+### Tables that grow
+
+Nothing deletes old rows of `agent_cost_reservations` and `budget_alerts`:
+
+- `agent_cost_reservations`: one row for each allowed reservation of an agent with a limit, about 120
+  bytes with its indexes (12 MB for 100,000 calls). Refusals, agents without a limit and cost events
+  add none.
+- `budget_alerts`: at most four rows for each project or agent, month and cap, about 210 bytes each.
+
+To clean up, run this by hand, for example once a year. It deletes only reservations of earlier months
+that are settled or expired, and alerts older than the previous month:
+
+```sql
+BEGIN;
+DELETE FROM agent_cost_reservations
+WHERE created_at < date_trunc('month', NOW())
+  AND (settled_at IS NOT NULL OR expires_at < NOW());
+DELETE FROM budget_alerts
+WHERE period < to_char(NOW() - INTERVAL '1 month', 'YYYY-MM');
+COMMIT;
+```
+
+The previous month of alerts is kept because a project's month is in UTC and an agent's in the time zone
+of the database: an alert that is deleted in its own month would be sent again. Deleted alerts are missing
+from the list in `GET .../budget`. Spend and limits do not change: they come from `cost_ledger`. If the
+cost event of a deleted, expired reservation still comes, it is recorded and a warning is logged.
+
 ### Calls under one cent
 
 `cost_events.cost_microcents` holds the exact cost (1 cent = 1,000,000 micro-cents). Every total is
@@ -308,8 +404,8 @@ Upgrade from 1.1.x: stop every API instance of the earlier version, run the migr
 ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds
 each call down before it adds it to the ledger and the Redis counters, and that part is not added
 later. With the one API of `compose.yaml`, `docker compose stop economics-api` before
-`docker compose up -d` does this. If a view of yours is built on `daily_cost_summary`, migration 012
-or 014 stops with an error; drop that view first. Migration 014 removes `daily_cost_summary`.
+`docker compose up -d` does this. All commands, with the backup and the check for views that stop
+migrations 012 and 014: [Upgrade, and back to 1.2.1](#upgrade-and-back-to-121).
 
 Ledger rows, Redis
 counters and caps keep their values and their unit. Ledger rows and counters do not get back what
