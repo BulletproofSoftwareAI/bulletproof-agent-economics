@@ -294,20 +294,27 @@ migration-tracking table records applied migrations. In Docker, use the
 
 ### Upgrade, and back to 1.2.1
 
-Check first. Migration 014 drops the view `daily_cost_summary`, and stops if another view is built on
-it. This lists such views (no row: nothing stops it):
+Check first. Migration 014 drops the view `daily_cost_summary`, and stops if another object in the
+database depends on it: a view built on it, or for example a function declared
+`RETURNS SETOF daily_cost_summary`. This lists them (no row: nothing stops it):
 
 ```sql
-SELECT DISTINCT r.ev_class::regclass AS built_on_it
-FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid
-WHERE d.classid = 'pg_rewrite'::regclass
-  AND d.refobjid = to_regclass('daily_cost_summary')
-  AND r.ev_class <> d.refobjid;
+SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid) AS depends_on_it
+FROM pg_depend d
+WHERE d.deptype = 'n'
+  AND (d.refobjid = to_regclass('daily_cost_summary')
+    OR d.refobjid IN (SELECT unnest(ARRAY[oid, typarray]) FROM pg_type
+                      WHERE typrelid = to_regclass('daily_cost_summary')))
+  AND d.objid NOT IN (SELECT oid FROM pg_rewrite WHERE ev_class = to_regclass('daily_cost_summary'));
 ```
 
-For each one, save its definition (`SELECT pg_get_viewdef('<view>'::regclass, true);`), drop it, and
-make it again on `cost_events` after the upgrade. Functions and reports that read `daily_cost_summary`
-are not listed; they fail after the upgrade.
+A view is listed as `rule _RETURN on view <name>`. For each object, save its definition
+(`SELECT pg_get_viewdef('<view>'::regclass, true);` or
+`SELECT pg_get_functiondef('<function>(<argument types>)'::regprocedure);`), drop it, and make it again on
+`cost_events` after the upgrade. If you miss one, nothing is lost: 014 stops with `cannot drop
+materialized view daily_cost_summary because other objects depend on it`, undoes its own changes, and
+passes once that object is dropped. Not listed are functions that only name the view in a body written as
+text, and reports outside the database: they do not stop 014, and fail after the upgrade.
 
 With Docker Compose, in the folder of `compose.yaml`:
 

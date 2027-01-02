@@ -19,28 +19,33 @@ alert. Settings, routes and exports that had no effect are removed: read "Before
   No other data is removed. With Docker Compose, in the folder of `compose.yaml`:
 
   ```bash
-  # 1. Check: is a view of yours built on daily_cost_summary? Every name listed stops the migration.
-  docker compose exec -T postgres psql -U economics -d agent_economics -c "SELECT DISTINCT r.ev_class::regclass AS built_on_it FROM pg_depend d JOIN pg_rewrite r ON r.oid = d.objid WHERE d.classid = 'pg_rewrite'::regclass AND d.refobjid = to_regclass('daily_cost_summary') AND r.ev_class <> d.refobjid"
+  # 1. Check: what depends on daily_cost_summary? Every view or function listed stops the migration.
+  docker compose exec -T postgres psql -U economics -d agent_economics -c "SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid) AS depends_on_it FROM pg_depend d WHERE d.deptype = 'n' AND (d.refobjid = to_regclass('daily_cost_summary') OR d.refobjid IN (SELECT unnest(ARRAY[oid, typarray]) FROM pg_type WHERE typrelid = to_regclass('daily_cost_summary'))) AND d.objid NOT IN (SELECT oid FROM pg_rewrite WHERE ev_class = to_regclass('daily_cost_summary'));"
   # 2. Keep the present compose file, stop the API, back up.
   cp compose.yaml compose.before-upgrade.yaml
   docker compose stop economics-api
   docker compose exec -T postgres pg_dump -U economics -Fc agent_economics > before-upgrade.dump
   # 3. Get the new release, then migrate and start.
   git pull
+  grep image: compose.yaml   # the three bulletproof-agent-economics lines must name the new version
   docker compose pull
   docker compose run --rm migrations
   docker compose up -d --wait
   ```
 
-  Save the definition of a view that is listed and drop it before step 3. Without Docker, and for what
-  to do when the migration stops: `docs/ADMINISTRATOR.md`, "Upgrade, and back to 1.2.1".
+  **Stop before `docker compose pull` if the `image:` lines still name 1.2.1.** `compose.yaml` names the
+  new images only once they are published and pinned; until then these steps start 1.2.1 again.
+
+  Save the definition of each view or function that is listed and drop it before step 3. If you miss
+  one, nothing is lost: the migration stops, undoes its changes, and passes once that object is dropped.
+  Without Docker, and for the details: `docs/ADMINISTRATOR.md`, "Upgrade, and back to 1.2.1".
 - **The way back to 1.2.1** needs no restore: `docker compose stop economics-api`, then
   `docker compose -f compose.before-upgrade.yaml up -d --wait`. 1.2.1 ignores what migration 014 added.
   **Limits per agent stop applying**: 1.2.1 has no reservation route, so it answers 404 and refuses
   nothing. The new alerts stop too.
 - **If you import this package as a library**, read "Removed from the library" below.
   `checkBudget()` with more than the project id, and `BudgetController.onEvent()`, now fail with a
-  `TypeError`.
+  `TypeError`. `checkBudget()` also needs Postgres with migration 014 once a threshold is reached.
 - **If you read `threshold_action` from `budget_update` messages:** it is now set once per threshold and
   month, not in every message, and `DOWNGRADE` is now `WARN`. The audit events for thresholds also come
   once. `project_id` is missing in messages about an agent's limit.
@@ -77,6 +82,11 @@ Changed methods of classes that stay:
   them now gives a `TypeError`, so that no check passes without them. Instead: `BUDGET_THRESHOLD_*_PCT`
   for the whole service, or compare `threshold_pct` in the result (the percentage spent) with your own
   threshold; `setAgentLimit` and `reserveAgentCost` for an agent; choose the cheaper tier yourself on `WARN`.
+- **`BudgetController.checkBudget(projectId)` now also uses Postgres.** In 1.2.1 it read Redis only. Now
+  each call for a project at or over a threshold (the lowest is 60% by default) writes to `budget_alerts`,
+  which migration 014 creates. If Postgres cannot be reached or the table is missing, the call fails with
+  the database error and returns no decision. Set `DATABASE_URL`, run the migrations, and handle the
+  error: do not take it for `ALLOW`.
 - **`BudgetController.recordSpend(projectId, agentId, sessionId, costCents)`** added an amount to the
   project's spend of the month in Redis and returned the new figures. Instead:
   `MeteringEngine.recordCostEvent`, which stores the event and adds its cost; then `checkBudget(projectId)`

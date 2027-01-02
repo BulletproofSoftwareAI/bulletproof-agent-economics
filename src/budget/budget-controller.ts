@@ -94,6 +94,9 @@ export class BudgetController {
    *   >=100% → BLOCK
    * The action is advice to the caller. Nothing here stops a call.
    *
+   * From the lowest threshold on this writes to budget_alerts (migration 014).
+   * If Postgres fails, it rejects and returns no decision.
+   *
    * Up to 1.2.1 an agent, a session, a tier and thresholds for this one call
    * could follow. Ignoring them could turn a BLOCK into an ALLOW, so a call that
    * still has them is refused, from JavaScript too.
