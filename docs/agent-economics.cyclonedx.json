@@ -2,10 +2,10 @@
   "$schema": "http://cyclonedx.org/schema/bom-1.5.schema.json",
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:326e2e86-254c-43d1-8d21-0f423387a56c",
+  "serialNumber": "urn:uuid:cda30d3b-45a8-47b3-9b68-1dfbe447d48d",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-31T10:46:34.548Z",
+    "timestamp": "2027-01-02T04:04:26.369Z",
     "lifecycles": [
       {
         "phase": "build"
@@ -19,13 +19,13 @@
       }
     ],
     "component": {
-      "bom-ref": "agent-economics@1.2.1",
+      "bom-ref": "agent-economics@2.0.0",
       "type": "library",
       "name": "agent-economics",
-      "version": "1.2.1",
+      "version": "2.0.0",
       "scope": "required",
       "description": "Agent Economics — cost metering, budget monitoring, model routing, and chargeback for multi-agent systems",
-      "purl": "pkg:npm/agent-economics@1.2.1",
+      "purl": "pkg:npm/agent-economics@2.0.0",
       "properties": [],
       "externalReferences": []
     }
@@ -1117,19 +1117,19 @@
       ]
     },
     {
-      "bom-ref": "ioredis@6.1.1",
+      "bom-ref": "ioredis@6.2.0",
       "type": "library",
       "name": "ioredis",
-      "version": "6.1.1",
+      "version": "6.2.0",
       "scope": "required",
       "author": "Zihua Li <i@zihua.li> (http://zihua.li)",
       "description": "A robust, performance-focused and full-featured Redis client for Node.js.",
-      "purl": "pkg:npm/ioredis@6.1.1",
+      "purl": "pkg:npm/ioredis@6.2.0",
       "properties": [],
       "externalReferences": [
         {
           "type": "distribution",
-          "url": "https://registry.npmjs.org/ioredis/-/ioredis-6.1.1.tgz"
+          "url": "https://registry.npmjs.org/ioredis/-/ioredis-6.2.0.tgz"
         },
         {
           "type": "vcs",
@@ -1139,7 +1139,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "68b2d7a16fe1853cac5f70760c585545949a276279f3158387b67de84cafa61f2c61023b4c14f34367a647b76a7473bedbe2697d526eb79cda5c760525046155"
+          "content": "f370a42356efb715ff0b0d369175292dee2fadce545f5378ab78906b0c174e2336ffe1b4cd2ce4bd4ad3c67f1f5b8742b967b9c8339dfc7a187e618bb64e0d7e"
         }
       ],
       "licenses": [
@@ -1705,48 +1705,6 @@
         {
           "license": {
             "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "bom-ref": "nodemailer@10.6.5",
-      "type": "library",
-      "name": "nodemailer",
-      "version": "10.6.5",
-      "scope": "required",
-      "author": "Andris Reinman",
-      "description": "Easy as cake e-mail sending from your Node.js applications",
-      "purl": "pkg:npm/nodemailer@10.6.5",
-      "properties": [],
-      "externalReferences": [
-        {
-          "type": "distribution",
-          "url": "https://registry.npmjs.org/nodemailer/-/nodemailer-10.6.5.tgz"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/nodemailer/nodemailer.git"
-        },
-        {
-          "type": "website",
-          "url": "https://nodemailer.com/"
-        },
-        {
-          "type": "issue-tracker",
-          "url": "https://github.com/nodemailer/nodemailer/issues"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "d5d7438c500894ccd466ff14dd27e2f1a8c97adac93f51814c33366fa57a2b3f68a2d0dcbae87fda11f9939f6cdd6dbbafafde8300045378bca1bf5da0d884fe"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT-0"
           }
         }
       ]
@@ -2750,15 +2708,14 @@
   ],
   "dependencies": [
     {
-      "ref": "agent-economics@1.2.1",
+      "ref": "agent-economics@2.0.0",
       "dependsOn": [
         "cors@2.8.6",
         "express@5.3.0",
         "express-rate-limit@8.7.6",
         "helmet@9.0.0",
-        "ioredis@6.1.1",
+        "ioredis@6.2.0",
         "jsonwebtoken@9.0.3",
-        "nodemailer@10.6.5",
         "pg@8.23.1",
         "ws@8.23.4",
         "zod@4.6.7"
@@ -2976,7 +2933,7 @@
       "dependsOn": []
     },
     {
-      "ref": "ioredis@6.1.1",
+      "ref": "ioredis@6.2.0",
       "dependsOn": [
         "@ioredis/commands@2.4.0",
         "debug@4.4.3",
@@ -3072,10 +3029,6 @@
       "dependsOn": [
         "content-type@2.1.0"
       ]
-    },
-    {
-      "ref": "nodemailer@10.6.5",
-      "dependsOn": []
     },
     {
       "ref": "object-assign@4.1.1",

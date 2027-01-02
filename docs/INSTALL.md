@@ -50,7 +50,7 @@ Verify:
 curl -s http://localhost:8097/health
 # {"service":"agent-economics","timestamp":"...",
 #  "audit_forwarder":{"enabled":false,"reason":"disabled (set AUDIT_FORWARDER_ENABLED=true to forward audit events)"},
-#  "contract":"health/v1","name":"agent-economics","version":"1.2.1","status":"ok",
+#  "contract":"health/v1","name":"agent-economics","version":"2.0.0","status":"ok",
 #  "checks":[{"name":"database","status":"ok","detail":"no connection error seen"},
 #            {"name":"audit_forwarder","status":"off","detail":"not configured"}]}
 ```
@@ -79,6 +79,33 @@ npx vitest run         # tests
 > integration test is skipped unless `EVENT_ROUTER_URL` is set.
 
 ## Docker
+
+### Docker Compose
+
+[`compose.yaml`](../compose.yaml) runs the published images with their own Postgres and Redis; the README has
+the [commands](../README.md#with-docker-compose-brings-its-own-postgres-and-redis).
+
+The `compose.yaml` inside a release tag names the image of the release before it, because an image
+digest exists only after the release. Every release after 1.2.1 therefore attaches
+`bulletproof-agent-economics-docker-compose.yml`: the same file, set to exactly that release's
+images (API, migrations and dashboard). To install one release, check out its tag and put that file in place of `compose.yaml`.
+Set `v` to the release, newer than 1.2.1. On macOS, write `shasum -a 256` for `sha256sum`:
+
+```bash
+v=X.Y.Z
+base=https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics/releases/download/v$v
+curl -fsSLO "$base/bulletproof-agent-economics-docker-compose.yml"
+curl -fsSLO "$base/bulletproof-agent-economics-api.SHA256SUMS"
+sha256sum -c --ignore-missing bulletproof-agent-economics-api.SHA256SUMS &&
+  mv bulletproof-agent-economics-docker-compose.yml compose.yaml &&
+  docker compose up -d --wait
+```
+
+The release publishes the dashboard and migrations images first, then checks `compose.yaml` before it
+pushes the API image. If that check fails, those two images may already be published, without an API
+image or a compose file for that version.
+
+### Build the images
 
 The root [`Dockerfile`](../Dockerfile) is multi-stage and produces two runtime
 targets, both running as the non-root `node` user. Dependencies are installed

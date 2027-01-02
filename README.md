@@ -117,7 +117,8 @@ release, run `npm ci && npm run build && npm run migrate`, then start. With Dock
 back, are in [docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#upgrade-and-back-to-121). Migrations are idempotent and tracked. `compose.yaml` pins images by digest, which exists only
 after a release is published. At a release's own tag it therefore names older images (1.2.0 at tag
 `v1.2.1`) or builds from the source (`v1.1.7`); `main` names the new ones once they are pinned
-there. The `image:` lines show which version you get.
+there. Every release after 1.2.1 attaches a compose file that starts exactly its own images
+([docs/INSTALL.md](docs/INSTALL.md#docker-compose)). The `image:` lines show which version you get.
 
 Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
 and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),
@@ -140,8 +141,8 @@ npx vitest run       # tests
 - [docs/PRICING.md](docs/PRICING.md) — the pricing table and how to update it.
 - [docs/audit-forwarder.md](docs/audit-forwarder.md) — optional governance audit forwarder.
 - [docs/SBOM.md](docs/SBOM.md) — software bill of materials.
-- [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 1.2.1
-  (Trivy, 2026-12-31, linux/amd64 and linux/arm64): api, migrations and dashboard images,
+- [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 2.0.0
+  (Trivy, 2027-01-01, linux/amd64 and linux/arm64): api, migrations and dashboard images,
   0 critical / 0 high, nothing accepted.
 - [docs/scan/scan-report.md](docs/scan/scan-report.md) — source-code scan report (Code Hardener,
   2026-07-24, 1.0.x tree; not re-run for 1.1.0).

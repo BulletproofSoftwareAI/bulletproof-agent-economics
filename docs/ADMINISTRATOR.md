@@ -342,6 +342,8 @@ node --env-file=.env dist/api/server.js
 ```
 
 Before `docker compose pull`, look at the `image:` lines of `compose.yaml`: they must name the new version.
+If you run the dashboard, write `docker compose --profile dashboard` for `docker compose` in the `pull` and
+`up` commands, also on the way back. Without it the dashboard stays at its old version.
 Look at the dump before you go on: it must not be empty. Redis is not in it, and the migrations do not
 touch Redis. If a migration stops, its own changes are undone and the earlier ones stay. Correct the
 cause and run the migrations again, or go back.
@@ -365,6 +367,11 @@ git checkout v1.2.1 && npm ci && npm run build && node --env-file=.env dist/api/
   drop the view again before you upgrade.
 - The backup is for a damaged database only. Restoring it loses every cost event since:
   `docker compose exec -T postgres pg_restore -U economics -d agent_economics --clean --if-exists -1 < before-upgrade.dump`.
+  Restore between the two commands above, while the API is stopped. First drop the views you made on
+  these tables after the backup. If one is left, the restore stops with `cannot drop table
+  public.cost_events because other objects depend on it` and changes nothing. Redis is not set back, so
+  this month's project spend still includes the lost events. `budget_alerts` and
+  `agent_cost_reservations` stay, so an alert already sent this month for the same cap is not sent again.
 
 ### Tables that grow
 
@@ -469,7 +476,7 @@ out in floating point: at or very near a whole cent they can be one cent off.
 - Error responses hide internal detail when `NODE_ENV=production`.
 - Both container images run as **non-root** (`node` for API/migrations,
   `nginx`/UID 101 for the dashboard).
-- Container images for 1.2.1 (Trivy, 2026-12-31, linux/amd64 and linux/arm64):
+- Container images for 2.0.0 (Trivy, 2027-01-01, linux/amd64 and linux/arm64):
   **0 critical / 0 high** in the api, migrations and dashboard images, nothing
   accepted. See
   [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPTED-RISK.md).

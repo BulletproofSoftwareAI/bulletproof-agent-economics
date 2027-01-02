@@ -4,7 +4,7 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /health` reports it.
 
-## Unreleased
+## 2.0.0 — 2027-01-02
 
 An agent can have a monthly limit that is checked before a call, and a budget threshold sends one
 alert. Settings, routes and exports that had no effect are removed: read "Before you upgrade" first.
@@ -35,6 +35,8 @@ alert. Settings, routes and exports that had no effect are removed: read "Before
 
   **Stop before `docker compose pull` if the `image:` lines still name 1.2.1.** `compose.yaml` names the
   new images only once they are published and pinned; until then these steps start 1.2.1 again.
+  If you run the dashboard, write `docker compose --profile dashboard` for `docker compose` in the
+  `pull` and `up` commands, also on the way back. Without it the dashboard stays at its old version.
 
   Save the definition of each view or function that is listed and drop it before step 3. If you miss
   one, nothing is lost: the migration stops, undoes its changes, and passes once that object is dropped.
@@ -135,6 +137,12 @@ Types:
 - The dashboard's alert feed shows budget alerts and anomalies, not every cost event.
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
 - The images are built on a newer `node:26-alpine` (Node 26.15.1).
+- **`compose.yaml` starts the 1.2.1 images**; in the 1.2.1 tag it still starts 1.2.0, whose API has `ws` 8.23.2 with CVE-2026-162250 and
+  CVE-2026-162251. An existing Compose install: run `docker compose stop economics-api`, take the new file and run
+  `docker compose up -d --wait`. The data volumes stay.
+- **Each release attaches a compose file that starts exactly that release**,
+  `bulletproof-agent-economics-docker-compose.yml`, pinned by digest and listed in the checksum file. The `compose.yaml` inside
+  a tag names the release before it. See docs/INSTALL.md. It names the API, migrations and dashboard images. Nothing to do for an existing install.
 
 ## 1.2.1 — 2026-12-31
 
