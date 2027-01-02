@@ -58,6 +58,8 @@ concurrency:
 jobs:
   api:
     # Runs last: compose.yaml names all three images, and the other two digests come from here.
+    # A compose.yaml that fails the check stops this job before the API image is pushed; the
+    # dashboard and migrations images may already be published.
     needs: [dashboard, migrations]
     # A called workflow's jobs may not ask for more than the caller grants, and GitHub checks
     # that before any job starts, so these are granted even for a dry run, which uses none.

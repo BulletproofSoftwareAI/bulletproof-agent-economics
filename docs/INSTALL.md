@@ -89,17 +89,22 @@ the [commands](../README.md#with-docker-compose-brings-its-own-postgres-and-redi
 The `compose.yaml` inside a release tag names the image of the release before it, because an image
 digest exists only after the release. Every release after 1.2.1 therefore attaches
 `bulletproof-agent-economics-docker-compose.yml`: the same file, set to exactly that release's
-images (API, migrations and dashboard). To install one release, check out its tag and put that file in place of `compose.yaml`:
+images (API, migrations and dashboard). To install one release, check out its tag and put that file in place of `compose.yaml`.
+Set `v` to the release, newer than 1.2.1. On macOS, write `shasum -a 256` for `sha256sum`:
 
 ```bash
-v=X.Y.Z   # the release, newer than 1.2.1
+v=X.Y.Z
 base=https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics/releases/download/v$v
 curl -fsSLO "$base/bulletproof-agent-economics-docker-compose.yml"
 curl -fsSLO "$base/bulletproof-agent-economics-api.SHA256SUMS"
-sha256sum -c --ignore-missing bulletproof-agent-economics-api.SHA256SUMS &&   # macOS: shasum -a 256 -c --ignore-missing
+sha256sum -c --ignore-missing bulletproof-agent-economics-api.SHA256SUMS &&
   mv bulletproof-agent-economics-docker-compose.yml compose.yaml &&
   docker compose up -d --wait
 ```
+
+The release publishes the dashboard and migrations images first, then checks `compose.yaml` before it
+pushes the API image. If that check fails, those two images may already be published, without an API
+image or a compose file for that version.
 
 ### Build the images
 
