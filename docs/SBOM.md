@@ -131,8 +131,7 @@ Image scan results for this release: [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPT
 
 - **PostgreSQL** — authoritative ledger.
 - **Redis** — live counters + pub/sub.
-- Optional: Event Router (best-effort, non-blocking). `QDRANT_URL` and `OLLAMA_URL` are read
-  only by unused cache code; no request path needs Qdrant or Ollama.
+- Optional: Event Router (best-effort, non-blocking).
 
 ---
 

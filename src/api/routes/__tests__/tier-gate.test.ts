@@ -1,9 +1,9 @@
 // =============================================================================
-// API tier gate: POST /economics/events and POST /economics/routing/override
-// accept only tiers in the effective pricing table.
+// API tier gate: POST /economics/events accepts only tiers in the effective
+// pricing table.
 //
 // Migration 010 replaced the SQL tier allowlist with a format check, so these
-// route checks (isKnownTier) are what keeps an unknown tier out of cost_events.
+// route's check (isKnownTier) is what keeps an unknown tier out of cost_events.
 // A tier the pricing table does not know must get 400 and must never reach the
 // metering engine or the database; a known tier must go through.
 // =============================================================================
@@ -20,7 +20,6 @@ vi.mock('../../../database.js', () => ({
 }));
 
 const { default: eventsRouter, setMeteringEngine } = await import('../events.js');
-const { default: routingRouter } = await import('../routing.js');
 const { authMiddleware } = await import('../../middleware/auth.js');
 const { knownTiers } = await import('../../../metering/pricing-registry.js');
 const { config } = await import('../../../config.js');
@@ -48,7 +47,6 @@ function buildApp() {
   app.use(express.json());
   app.use('/economics', authMiddleware);
   app.use('/economics', eventsRouter);
-  app.use('/economics', routingRouter);
   return app;
 }
 
@@ -110,37 +108,5 @@ describe('POST /economics/events tier gate', () => {
       expect(recordCostEvent).toHaveBeenCalledTimes(1);
       expect(recordCostEvent.mock.calls[0]?.[0]).toMatchObject({ routed_tier: tier });
     }
-  });
-});
-
-describe('POST /economics/routing/override tier gate', () => {
-  function override(tier: string) {
-    return request(buildApp())
-      .post('/economics/routing/override')
-      .set('Authorization', `Bearer ${adminToken()}`)
-      .send({ agent_id: 'agent-1', override_tier: tier, rationale: 'tier gate test' });
-  }
-
-  it('rejects a tier missing from the pricing table with 400 and writes nothing', async () => {
-    const res = await override(UNKNOWN_TIER);
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/^override_tier must be one of: /);
-    expect(dbQuery).not.toHaveBeenCalled();
-  });
-
-  it.each(INHERITED_KEYS)('rejects the inherited object key %j as a tier', async (tier) => {
-    const res = await override(tier);
-    expect(res.status).toBe(400);
-    expect(res.body.error).toMatch(/^override_tier must be one of: /);
-    expect(dbQuery).not.toHaveBeenCalled();
-  });
-
-  it('accepts a tier in the pricing table and records the override', async () => {
-    const tier = knownTiers()[0];
-    const res = await override(tier);
-    expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ status: 'ok', override_tier: tier });
-    expect(dbQuery).toHaveBeenCalledTimes(1);
-    expect(dbQuery.mock.calls[0]?.[1]).toContain(tier);
   });
 });

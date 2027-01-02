@@ -43,9 +43,9 @@ Only `/economics/*` routes parse JSON bodies (up to 1 MB); a path outside
 budget.
 Over these limits the API answers `429`
 `{"error":"rate limit exceeded"}` with `RateLimit` / `RateLimit-Policy`
-headers. Two admin routes have their own in-memory per-IP limiters
-(`PUT /projects/:id/budget` 20/min, `POST /routing/override` 10/min, each with
-its own counter); over those the answer is `429`
+headers. Three admin routes have their own in-memory per-IP limiters
+(`PUT /projects/:id/budget`, `PUT /agents/:id/budget` and
+`DELETE /agents/:id/budget`, 20/min each, each with its own counter); over those the answer is `429`
 `{"error":"Too many requests","retry_after_ms":…}` with `X-RateLimit-Remaining`
 / `X-RateLimit-Reset` headers. The API does not set `trust proxy`, so behind a
 reverse proxy all clients share the proxy's address for the per-IP limit, and a
@@ -150,7 +150,8 @@ Auth model ([`src/api/middleware/auth.ts`](../src/api/middleware/auth.ts)):
 - **HS256 only.** The `none` algorithm and all others are rejected. Issuer is
   validated.
 - Tokens carry `sub` and `role` (`admin` | `viewer`). Admin-only routes:
-  `PUT /projects/:id/budget`, `POST /routing/override`,
+  `PUT /projects/:id/budget`, `PUT` and `DELETE /agents/:id/budget`,
+  `POST /agents/:id/reservations`, `DELETE /agents/:id/reservations/:reservation_id`,
   `POST /anomalies/:id/resolve`, `POST /events`. `POST /route` (the advisory
   routing lookup) is deliberately open to viewer tokens; see
   [HOW-TO-USE.md](HOW-TO-USE.md#routing).
@@ -163,9 +164,9 @@ Auth model ([`src/api/middleware/auth.ts`](../src/api/middleware/auth.ts)):
   clients as a synthetic dev **viewer**. Admin-only routes return 403 under the
   bypass; for admin work set `ECONOMICS_JWT_SECRET` and use an admin token.
   It is ignored in production. Do not deploy this way.
-- `GET /projects/:id/budget` returns an explicit column list: the stored
-  alerting credentials (`webhook_secret`, `slack_webhook_url`) are never sent to
-  callers.
+- `GET /projects/:id/budget` returns an explicit column list: alerting
+  credentials an earlier version may have stored (`webhook_secret`,
+  `slack_webhook_url`) are never sent to callers.
 - WebSocket upgrades authenticate via the `Authorization` header (not a query
   string).
 
@@ -179,54 +180,75 @@ A project cap is set with `PUT /economics/projects/:id/budget` and applies to
 the project's spend in the current calendar month (UTC). Spend is counted in
 Redis, one key per month, so a new month starts at 0. After each cost event is
 recorded, the service compares the month's spend with the cap using these
-thresholds (the same for every project):
+thresholds (the same for every project and every agent limit):
 
-| Var | Default | Reported action at/above |
+| Var | Default | `threshold_action` of the alert |
 |-----|---------|-----------------|
-| `BUDGET_THRESHOLD_MONITOR_PCT` | `60` | `ALLOW` (monitor) |
-| `BUDGET_THRESHOLD_WARN_PCT` | `80` | `DOWNGRADE` |
+| `BUDGET_THRESHOLD_MONITOR_PCT` | `60` | `MONITOR` |
+| `BUDGET_THRESHOLD_WARN_PCT` | `80` | `WARN` |
 | `BUDGET_THRESHOLD_THROTTLE_PCT` | `90` | `THROTTLE` |
 | `BUDGET_THRESHOLD_PAUSE_PCT` | `100` | `BLOCK` |
 
-The action is **advisory**. It is broadcast to WebSocket clients as
-`budget_update` (`threshold_action`) and written to the audit bus. The event
-that crossed the threshold has already been recorded, nothing is blocked,
-throttled or downgraded, and `POST /economics/events` does not return the
-action. See [`src/budget/budget-controller.ts`](../src/budget/budget-controller.ts).
+For a project these are **advice**. The event that crossed the threshold has
+already been recorded, and no call is blocked or throttled. To refuse calls, set a
+[limit per agent](#limits-per-agent). See
+[`src/budget/budget-controller.ts`](../src/budget/budget-controller.ts).
 
 Upgrading from 1.1.0: spend used to be one lifetime counter per project. From
 1.1.1 the current month's counter starts empty at upgrade time, so spend
 recorded earlier in the same month is not counted toward the cap. The
 `cost_ledger` table and `/economics/live` (which read Postgres) are unaffected.
 
-### Not implemented
+### Limits per agent
 
-These appear in the schema, the request bodies or the exported library code,
-but the API service does not do them:
+`PUT /economics/agents/:id/budget` sets a monthly limit for one agent. Before a call, the
+caller asks `POST /economics/agents/:id/reservations`; how to do it is in
+[HOW-TO-USE.md](HOW-TO-USE.md#keep-an-agent-within-its-limit). The estimated cost is reserved, and
+the request is refused when recorded cost, open reservations and this estimate together pass the
+limit. Requests for the same agent at the same time wait for each other, so they cannot share the
+last part of a limit. Limit, spend and reservations are read from Postgres; when that fails, the
+answer is 503 with `allowed: false`.
 
-- **Alerts.** No Slack, email or webhook alert is ever sent. `AlertDispatcher`
-  (and its channels) is exported from `src/index.ts` for library use, but the
-  service never constructs one, so the `ALERT_*` variables have no effect on the
-  API. If you use the class yourself: the webhook channel refuses to send when
-  `ALERT_WEBHOOK_SECRET` is empty, and the email channel HTML-escapes alert text.
-- **Per-project thresholds.** `threshold_*_pct` in the `PUT` body are stored
-  and returned, but the thresholds above (env) apply to every project.
-- **Budget periods and inheritance.** `period_type` (`daily`, `weekly`,
-  `monthly`, `session`), `inheritance_strategy` (`EQUAL`, `WEIGHTED`, `POOL`)
-  and `agent_weights` are stored and never read; every cap is monthly.
-- **Per-agent or per-session caps.** There is no route to set one.
-- **Automatic tier downgrade.** The `DOWNGRADE` decision names a cheaper tier
-  (`opus → sonnet → haiku`, `gemini-pro → gemini-flash`), but nothing acts on it.
-- **Routing overrides.** `POST /economics/routing/override` records a row in
-  the routing history; it does not change later `/economics/route`
-  recommendations and emits no audit event.
-- **ROI.** `GET /economics/roi/:feature_id` reads `roi_calculations`, which the
-  service never writes, so it returns 404 unless you insert rows yourself.
-  `daily_cost_summary` has no endpoint.
-- **Token-optimizer caches.** No request uses a cache layer, so
-  `GET /economics/cache/stats` reports zeros and no `cache_savings` message is
-  sent in practice. `QDRANT_URL` and `OLLAMA_URL` are read only by that unused
-  cache code.
+Setting a limit counts what the agent has already spent this month. The month is the calendar month
+of the database's time zone. The figures are computed from your price table, for comparison: they are
+not a bill.
+
+A limit does not cover:
+
+- **Calls nobody asks for.** The service is not between the agent and the model. A caller that does
+  not ask, or goes on after a refusal, is not stopped. Its cost events still count.
+- **Cost above the estimate.** Cache reads are not in the estimate, and a call that uses more than it
+  asked for is recorded in full, so the spend can pass the limit by that much.
+- **Calls longer than 60 minutes.** The reservation then no longer counts, until the cost event comes.
+- **Cost events without the `reservation_id`.** The cost counts, and so does the reservation until it
+  expires, so the agent is refused too early.
+- **Other agent names.** The limit belongs to the id in the request. An agent without a limit is
+  allowed.
+
+Reservation requests count against the per-IP limit (`RATE_LIMIT_PER_MINUTE`, default 120). Over it
+the answer is 429, which a caller must treat as a refusal. Raise it if many agents share one address.
+
+### Alerts
+
+When a project budget or an agent's limit reaches a threshold for the first time in a month, one
+alert goes out:
+
+- to WebSocket clients, as a `budget_update` with `threshold_pct` and `threshold_action` set;
+- to the audit events;
+- to the Event Router, as category `budget`, type `threshold`, if `EVENT_ROUTER_TOKEN` is set. Its
+  payload has `scope_type`, `scope_id`, `period`, `threshold_pct`, `threshold_action`, `spent_cents`,
+  `cap_cents` and `pct_used`.
+
+It is sent once, also with several requests at a time or after a restart. A new month or a changed cap
+starts again. If one event passes several thresholds, each has its alert.
+
+- The Event Router gets one attempt. A failure is logged as an error and the alert is not sent again.
+  `GET .../budget` lists the last 20 alerts of a project or agent, sent or not.
+- Alerts follow a recorded cost event. If the database fails at that moment, the error is logged and
+  the alert comes with the next cost event.
+- The alert at 100% may never come for an agent, because calls are refused before the spend gets there.
+  Each refusal is an audit event (`economics.budget_enforcement`, `action_taken: "refused"`).
+- The service sends no Slack or email messages itself.
 
 ### Anomaly detection
 
@@ -239,7 +261,7 @@ An agent with no baseline, or a zero average, is never flagged. A flagged event
 is reported (WebSocket `anomaly_alert`, audit event); the `auto_pause` action in
 the message is a label, and nothing is paused. `GET /economics/anomalies`
 averages over every `cost_events` row, including the zero-cost rows that
-`/economics/route` previews and routing overrides write (see
+`/economics/route` previews write (see
 [HOW-TO-USE.md](HOW-TO-USE.md#routing)), which lowers an agent's baseline.
 
 ### Model pricing
@@ -251,18 +273,11 @@ your own tiers**, then `PRICING_<TIER>_INPUT/OUTPUT/CACHE` env overrides
 `nano-banana-pro` (per image ≈ 1024 units), `veo` (per second),
 `elevenlabs` (per character). How to update prices: [PRICING.md](PRICING.md).
 
-### Alert channels (library only)
-
-`ALERT_SLACK_WEBHOOK_URL`, `ALERT_EMAIL_SMTP_HOST` / `_PORT` / `_FROM` /
-`_RECIPIENTS`, `ALERT_WEBHOOK_URL` / `_SECRET` are read only by the exported
-`AlertDispatcher` class. The API service does not use it and sends no alerts
-(see [Not implemented](#not-implemented)).
-
 ### Optional integrations (best-effort, non-blocking)
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `EVENT_ROUTER_URL` | `http://localhost:8085` | Fire-and-forget `cost.recorded` emission (`POST <url>/events`). An empty value switches emission off. |
+| `EVENT_ROUTER_URL` | `http://localhost:8085` | Fire-and-forget emission of `cost.recorded` and `budget.threshold` (`POST <url>/events`). An empty value switches emission off. |
 | `EVENT_ROUTER_TOKEN` | *(empty)* | The event router's shared token, sent as `Authorization: Bearer`. bulletproof-event-router 1.1+ refuses requests without it, so with no token nothing is sent (one warning is logged at the first cost event). Keep it in your secret store. |
 | `EVENT_ROUTER_EMIT_TIMEOUT_MS` | `500` | Bounds the emit so it never adds latency to the metering write. A refused or failed emit is logged (at most once a minute) and never fails the cost write. |
 
@@ -284,19 +299,17 @@ in whole cents, rounded down once:
   (migration 011) is the part of a cent not yet in them. The API returns it with the ledger row.
 - In Redis, `econ:budget:project:<id>:<YYYY-MM>:spent_cents` stays in cents, and
   `...:spent_rest_microcents` beside it holds the part of a cent.
-- Chargeback, ROI, trends and their forecast, the live cost rate, the agent and project views and
-  `daily_cost_summary` (migration 012) sum `cost_microcents`.
-- Do not add up rounded rows: each has lost up to one cent. The chargeback export and
-  `daily_cost_summary` have the exact cost of each row as well (`cost_microcents`,
-  `total_cost_microcents`), and the export has the total in `report_total_cost_cents`.
+- Chargeback, trends and their forecast, the live cost rate and the agent and project views sum
+  `cost_microcents`. An agent's limit is checked against the exact cost.
+- Do not add up rounded rows: each has lost up to one cent. The chargeback export has the exact cost
+  of each row as well (`cost_microcents`), and the total in `report_total_cost_cents`.
 
-Upgrade: stop every API instance of the earlier version, run the migrations, then start the new
+Upgrade from 1.1.x: stop every API instance of the earlier version, run the migrations, then start the new
 ones. Do not run both versions at the same time, so no rolling upgrade: an earlier version rounds
 each call down before it adds it to the ledger and the Redis counters, and that part is not added
 later. With the one API of `compose.yaml`, `docker compose stop economics-api` before
-`docker compose up -d` does this. Migration 012 makes `daily_cost_summary` again and fills it: give
-your own grants and indexes on it again. If a view of yours is built on it, the migration stops and
-changes nothing; drop that view first and make it again afterwards.
+`docker compose up -d` does this. If a view of yours is built on `daily_cost_summary`, migration 012
+or 014 stops with an error; drop that view first. Migration 014 removes `daily_cost_summary`.
 
 Ledger rows, Redis
 counters and caps keep their values and their unit. Ledger rows and counters do not get back what
@@ -308,16 +321,9 @@ migrations can stay. A spend reset there does not clear the part of a cent in Re
 again in the same month, the project budget can count up to one cent from before that reset.
 
 Still in whole cents per event: the anomaly check (an agent whose calls all cost less than one cent
-has a baseline of 0 and is never reported), the agent session counter in Redis, and the `cost_cents` in
+has a baseline of 0 and is never reported), and the `cost_cents` in
 audit and event-router messages. The low and high bounds of the trends forecast are an estimate, worked
 out in floating point: at or very near a whole cent they can be one cent off.
-
-### Materialized view
-
-`daily_cost_summary` (migrations 006 and 012) aggregates daily cost per project / agent /
-model / event-type. Refresh it on your own schedule
-(`REFRESH MATERIALIZED VIEW daily_cost_summary;`) — the service does not refresh
-it automatically.
 
 ### Reliability characteristics
 
@@ -329,8 +335,9 @@ it automatically.
   as activity only — it never creates a `cost_events` row, keeping the anomaly
   and budget baselines clean.
 - Metering targets < 100 ms overhead; a warning logs if exceeded.
-- Rate limits: `PUT /projects/:id/budget` 20/min, `POST /routing/override`
-  10/min (in-memory, per client IP, a separate counter for each route).
+- Rate limits: `PUT /projects/:id/budget`, `PUT /agents/:id/budget` and
+  `DELETE /agents/:id/budget` 20/min each (in-memory, per client IP, a separate
+  counter for each route).
 - `POST /economics/events` refuses (400) token counts and `latency_ms` that are
   not integers from 0 to 2,147,483,647 (the `INTEGER` column range), and an
   event whose computed cost exceeds 2,147,483,647 cents, however large
@@ -373,8 +380,6 @@ it automatically.
   checked (sonnet, nano-banana-pro, fable); the others carry no source or date.
   Confirm every rate against your invoices and override via
   [PRICING.md](PRICING.md).
-- The `daily_cost_summary` materialized view requires an external refresh
-  schedule.
 - `express-unvalidated-params` medium findings correspond to route params that
   are consumed via **parameterized SQL** (`$1`/`$2`) — not string interpolation.
   See [scan/scan-report.md](scan/scan-report.md) for the residual-findings

@@ -40,7 +40,10 @@ vi.mock('../../database.js', () => ({
   transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [] })) })),
   query: vi.fn(async () => ({ rows: [] })),
 }));
-vi.mock('../../metering/event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
+vi.mock('../../metering/event-router-emitter.js', () => ({
+  emitCostRecorded: vi.fn(async () => {}),
+  emitBudgetAlert: vi.fn(async () => {}),
+}));
 vi.mock('../websocket.js', () => ({
   WebSocketManager: class {
     attach(): void {}

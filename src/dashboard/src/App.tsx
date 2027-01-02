@@ -18,10 +18,10 @@ export function App() {
   useEffect(() => {
     if (!lastMessage) return;
     const msg = lastMessage as { type: string; data: Record<string, unknown> };
+    // budget_update is also sent as a plain figure, without a threshold.
     if (
-      msg.type === 'budget_update' ||
       msg.type === 'anomaly_alert' ||
-      msg.type === 'cost_event'
+      (msg.type === 'budget_update' && msg.data.threshold_action !== null)
     ) {
       setAlerts((prev) => [msg, ...prev].slice(0, 50));
     }

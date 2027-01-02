@@ -7,8 +7,10 @@ interface AlertItem {
     title?: string;
     message?: string;
     agent_id?: string;
-    threshold_pct?: number;
-    action?: string;
+    project_id?: string;
+    threshold_pct?: number | null;
+    spent_cents?: number;
+    cap_cents?: number;
   };
 }
 
@@ -50,6 +52,17 @@ export function AlertFeed({ alerts }: Props) {
             {alert.data.message && (
               <div style={{ color: '#a1a1aa', marginTop: 4 }}>
                 {alert.data.message}
+              </div>
+            )}
+            {alert.type === 'budget_update' && (
+              <div style={{ color: '#a1a1aa', marginTop: 4 }}>
+                {alert.data.threshold_pct}% reached: {((alert.data.spent_cents ?? 0) / 100).toFixed(2)} of{' '}
+                {((alert.data.cap_cents ?? 0) / 100).toFixed(2)} USD this month
+              </div>
+            )}
+            {alert.data.project_id && (
+              <div style={{ color: '#71717a', marginTop: 4, fontSize: 11 }}>
+                Project: {alert.data.project_id}
               </div>
             )}
             {alert.data.agent_id && (

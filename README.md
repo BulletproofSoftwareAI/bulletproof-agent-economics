@@ -4,10 +4,11 @@
 
 ![bulletproof-agent-economics — overview](docs/media/infographic.png)
 
-*The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
+*A project budget is reported, not enforced. The limit of an agent refuses a call only when the caller asks first (see below). There are no Slack or email messages and no ROI figures.*
 
 `bulletproof-agent-economics` tracks what your agents cost, reports spend against
-monthly project budgets, recommends the most cost-effective model tier for a task,
+monthly project budgets, refuses calls over an agent's monthly limit when asked before
+the call, recommends the most cost-effective model tier for a task,
 and produces chargeback reports.
 It's a TypeScript service backed by Postgres + Redis, with a dashboard.
 
@@ -16,9 +17,14 @@ It's a TypeScript service backed by Postgres + Redis, with a dashboard.
 - **Metering** — records per-request cost events (tokens × model pricing) into a
   cost ledger.
 - **Budget monitoring** — a monthly spend cap per project. After each cost event
-  the service compares the month's spend with the cap and reports threshold
-  crossings as WebSocket `budget_update` messages (and audit events). It is
-  advisory: no call is blocked, throttled or downgraded.
+  the service compares the month's spend with the cap. It is advisory: no call is
+  blocked or throttled.
+- **Limits per agent** — a monthly limit for one agent. The caller asks before a call
+  (`POST /economics/agents/:id/reservations`) and is refused when the limit does not
+  cover it, or when the limit cannot be checked. It covers only calls that are asked for.
+- **Alerts** — one event per threshold and month, for a project budget and for an
+  agent's limit: on the WebSocket, in the audit events and as `budget.threshold` at the
+  Event Router.
 - **Model routing** — recommends a model tier for a task by capability + cost
   (`POST /economics/route`, advisory).
 - **Chargeback** — chargeback reports (JSON or CSV) per project, agent,
@@ -27,13 +33,8 @@ It's a TypeScript service backed by Postgres + Redis, with a dashboard.
   rolling baseline (WebSocket `anomaly_alert` and `GET /economics/anomalies`).
 - **Dashboard** — a Vite/React UI over the metrics.
 
-**Not implemented in the service** (some exist only as exported library code
-that the API never runs): sending alerts by Slack, email or webhook; per-agent or
-per-session caps; budget inheritance (EQUAL / WEIGHTED / POOL); daily, weekly or
-session budget periods; per-project threshold overrides; automatic tier
-downgrade; routing overrides that change later recommendations; ROI
-calculation; the token-optimizer cache layers. See
-[docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#not-implemented) for the list.
+What the limits and alerts do not cover:
+[docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#limits-per-agent).
 
 ## Run it
 

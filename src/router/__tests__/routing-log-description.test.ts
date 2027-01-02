@@ -50,18 +50,6 @@ describe('routing decision log: task description', () => {
     expect(parsed.task_description).toBe(`${head}…`);
   });
 
-  it('overrideRoute stores only the first 100 characters', async () => {
-    const { head, marker, text } = longPrompt();
-
-    await new ModelRouter().overrideRoute({
-      agentId: 'agent-1', taskDescription: text, overrideTier: 'opus', overrideBy: 'admin-1', rationale: 'test',
-    });
-
-    const { raw, parsed } = storedSignals();
-    expect(raw).not.toContain(marker);
-    expect(parsed.task_description).toBe(`${head}…`);
-  });
-
   it('the decision handed to WebSocket subscribers carries only the first 100 characters', async () => {
     const { head, marker, text } = longPrompt();
     const router = new ModelRouter();

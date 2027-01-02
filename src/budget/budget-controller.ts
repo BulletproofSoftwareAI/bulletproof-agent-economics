@@ -1,165 +1,124 @@
 // =============================================================================
-// src/budget/budget-controller.ts — 4-tier threshold budget enforcement
-// REQ-043: Real-time budget enforcement with configurable caps
-// REQ-045: Graceful degradation on budget exhaustion
+// src/budget/budget-controller.ts — budget thresholds and their alerts
+// REQ-043: budget monitoring with configurable caps
+// Runs after a cost event is recorded. It never stops a call: the limit of an
+// agent is enforced before the call, in agent-limit.ts.
 // =============================================================================
 
 import type {
-  BudgetDecision,
   BudgetAction,
-  BudgetConfig,
+  BudgetAlertLevel,
+  BudgetDecision,
+  BudgetScope,
   BudgetState,
-  ModelTier,
-  PricingTier,
   EconomicsAuditEvent,
 } from '../types.js';
 import { ECONOMICS_EVENT_TYPES } from '../types.js';
 import { config } from '../config.js';
-import {
-  getProjectBudget,
-  getAgentSessionBudget,
-  atomicIncrementAndCheck,
-  projectSpendKey,
-  type BudgetSnapshot,
-} from './budget-state.js';
+import { getProjectBudget } from './budget-state.js';
+import { getAgentLimit, type AgentLimitStatus } from './agent-limit.js';
+import { claimBudgetAlerts } from './budget-alerts.js';
+import { emitBudgetAlert } from '../metering/event-router-emitter.js';
 import { AuditBusBridge } from '../audit/audit-bus-bridge.js';
 
-// Auto-downgrade chain when budget hits soft cap. Only Claude tiers participate;
-// other providers (Gemini, image, voice) don't downgrade — caller must pick a model.
-const TIER_DOWNGRADE_MAP: Record<ModelTier, ModelTier | null> = {
-  opus: 'sonnet',
-  sonnet: 'haiku',
-  haiku: null,
-  'gemini-flash': null,
-  'gemini-pro': 'gemini-flash',
-  'nano-banana-pro': null,
-  elevenlabs: null,
-  // REQ-057: new router tiers — no auto-downgrade path. Fable/external-CLI/local/
-  // media tiers are explicitly chosen by the caller, not part of the Claude
-  // budget-driven downgrade chain. Present here only because the map is
-  // exhaustive over ModelTier (compile-time requirement).
-  fable: null,
-  'ollama-local': null,
-  codex: null,
-  agy: null,
-  veo: null,
-  'edge-tts': null,
+/** Figures of one cap. An alert also names its threshold; otherwise both fields are null. */
+export interface BudgetUpdate {
+  scope_type: BudgetScope;
+  scope_id: string;
+  spent_cents: number;
+  cap_cents: number;
+  pct_used: number;
+  threshold_pct: number | null;
+  threshold_action: BudgetAlertLevel | null;
+}
+
+type BudgetFigures = Omit<BudgetUpdate, 'threshold_pct' | 'threshold_action'>;
+
+const AUDIT: Record<BudgetAlertLevel, Pick<EconomicsAuditEvent, 'event_type' | 'outcome'> & { action: string }> = {
+  MONITOR: { event_type: ECONOMICS_EVENT_TYPES.BUDGET_WARNING, outcome: 'warn', action: 'monitor' },
+  WARN: { event_type: ECONOMICS_EVENT_TYPES.BUDGET_BREACH, outcome: 'warn', action: 'warn' },
+  THROTTLE: { event_type: ECONOMICS_EVENT_TYPES.BUDGET_BREACH, outcome: 'warn', action: 'throttle' },
+  BLOCK: { event_type: ECONOMICS_EVENT_TYPES.BUDGET_ENFORCEMENT, outcome: 'deny', action: 'pause' },
 };
+
+/** Threshold -> level. With two levels at one percentage the higher level counts. */
+function thresholdLevels(): Map<number, BudgetAlertLevel> {
+  return new Map<number, BudgetAlertLevel>([
+    [config.budgetThresholdMonitorPct, 'MONITOR'],
+    [config.budgetThresholdWarnPct, 'WARN'],
+    [config.budgetThresholdThrottlePct, 'THROTTLE'],
+    [config.budgetThresholdPausePct, 'BLOCK'],
+  ]);
+}
+
+const agentFigures = (agentId: string, limit: AgentLimitStatus): BudgetFigures => ({
+  scope_type: 'agent',
+  scope_id: agentId,
+  spent_cents: limit.spent_cents,
+  cap_cents: limit.cap_cents,
+  pct_used: limit.pct_used,
+});
 
 export class BudgetController {
   private auditBridge: AuditBusBridge | null = null;
-  private onBudgetEvent: ((event: BudgetDecision & { project_id: string }) => void) | null = null;
+  private onBudgetEvent: ((update: BudgetUpdate) => void) | null = null;
 
   constructor(auditBridge?: AuditBusBridge) {
     this.auditBridge = auditBridge ?? null;
   }
 
   /**
-   * Register a callback for budget events (used by WebSocket publisher).
+   * Register a callback for budget figures and alerts (used by WebSocket publisher).
    */
-  onEvent(handler: (event: BudgetDecision & { project_id: string }) => void): void {
+  onEvent(handler: (update: BudgetUpdate) => void): void {
     this.onBudgetEvent = handler;
   }
 
   /**
-   * Check budget before allowing a call. Returns a BudgetDecision
-   * indicating whether to proceed and what action to take.
-   *
-   * State machine:
-   *   <60%  → ALLOW (healthy)
-   *   60-79% → ALLOW + monitor log
-   *   80-89% → WARN + downgrade model tier
-   *   90-99% → THROTTLE new dispatches
-   *   >=100% → BLOCK (hard pause)
+   * Compare a project's spend with its cap and send the alerts that are due.
+   *   <80%   → ALLOW
+   *   80-89% → WARN
+   *   90-99% → THROTTLE
+   *   >=100% → BLOCK
+   * The action is advice to the caller. Nothing here stops a call.
    */
-  async checkBudget(
-    projectId: string,
-    agentId: string,
-    sessionId: string,
-    currentTier: PricingTier,
-    budgetConfig?: Partial<BudgetConfig>,
-  ): Promise<BudgetDecision> {
-    // Get current budget state
-    const projectBudget = await getProjectBudget(projectId);
-    const sessionBudget = await getAgentSessionBudget(agentId, sessionId);
+  async checkBudget(projectId: string): Promise<BudgetDecision> {
+    // The month of the spend key getProjectBudget() reads (projectSpendKey).
+    const period = new Date().toISOString().slice(0, 7);
+    const { spent_cents, cap_cents, pct_used } = await getProjectBudget(projectId);
 
-    // Use project budget as primary (session budget is secondary)
-    const budget = projectBudget.cap_cents > 0 ? projectBudget : sessionBudget;
+    let action: BudgetAction = 'ALLOW';
+    if (cap_cents > 0) {
+      if (pct_used >= config.budgetThresholdPausePct) action = 'BLOCK';
+      else if (pct_used >= config.budgetThresholdThrottlePct) action = 'THROTTLE';
+      else if (pct_used >= config.budgetThresholdWarnPct) action = 'WARN';
 
-    // No budget cap set — allow everything
-    if (budget.cap_cents === 0) {
-      return {
-        action: 'ALLOW',
-        threshold_pct: 0,
-        spent_cents: budget.spent_cents,
-        cap_cents: budget.cap_cents,
-        remaining_cents: 0,
-        anomaly: false,
+      const figures: BudgetFigures = {
+        scope_type: 'project', scope_id: projectId, spent_cents, cap_cents, pct_used,
       };
+      this.onBudgetEvent?.({ ...figures, threshold_pct: null, threshold_action: null });
+      await this.sendDueAlerts(figures, period);
     }
 
-    const thresholds = {
-      monitor: budgetConfig?.threshold_monitor_pct ?? config.budgetThresholdMonitorPct,
-      warn: budgetConfig?.threshold_warn_pct ?? config.budgetThresholdWarnPct,
-      throttle: budgetConfig?.threshold_throttle_pct ?? config.budgetThresholdThrottlePct,
-      pause: budgetConfig?.threshold_pause_pct ?? config.budgetThresholdPausePct,
-    };
-
-    const pct = budget.pct_used;
-    const remaining = Math.max(0, budget.cap_cents - budget.spent_cents);
-
-    let action: BudgetAction;
-    let downgrade: PricingTier | undefined;
-
-    if (pct >= thresholds.pause) {
-      action = 'BLOCK';
-      this.emitBudgetEvent(projectId, pct, budget, 'pause');
-    } else if (pct >= thresholds.throttle) {
-      action = 'THROTTLE';
-      this.emitBudgetEvent(projectId, pct, budget, 'throttle');
-    } else if (pct >= thresholds.warn) {
-      action = 'DOWNGRADE';
-      downgrade = (TIER_DOWNGRADE_MAP as Record<string, ModelTier | null>)[currentTier] ?? currentTier;
-      this.emitBudgetEvent(projectId, pct, budget, 'warn', currentTier, downgrade);
-    } else if (pct >= thresholds.monitor) {
-      action = 'ALLOW';
-      this.emitBudgetEvent(projectId, pct, budget, 'monitor');
-    } else {
-      action = 'ALLOW';
-    }
-
-    const decision: BudgetDecision = {
+    return {
       action,
-      threshold_pct: pct,
-      spent_cents: budget.spent_cents,
-      cap_cents: budget.cap_cents,
-      remaining_cents: remaining,
+      threshold_pct: pct_used,
+      spent_cents,
+      cap_cents,
+      remaining_cents: Math.max(0, cap_cents - spent_cents),
       anomaly: false,
-      ...(downgrade ? { downgrade_to: downgrade } : {}),
     };
-
-    if (this.onBudgetEvent) {
-      this.onBudgetEvent({ ...decision, project_id: projectId });
-    }
-
-    return decision;
   }
 
-  /**
-   * Perform atomic budget increment after a cost event.
-   * Returns updated budget state.
-   */
-  async recordSpend(
-    projectId: string,
-    _agentId: string,
-    _sessionId: string,
-    costCents: number,
-  ): Promise<BudgetSnapshot> {
-    return atomicIncrementAndCheck(
-      projectSpendKey(projectId),
-      `budget:project:${projectId}:cap_cents`,
-      costCents,
-    );
+  /** Send the alerts that are due for an agent with a limit. */
+  async checkAgentLimit(agentId: string): Promise<void> {
+    const limit = await getAgentLimit(agentId);
+    if (limit) await this.sendDueAlerts(agentFigures(agentId, limit), limit.period);
+  }
+
+  /** Audit record of a call that was refused because of the agent's limit. */
+  recordRefusal(agentId: string, limit: AgentLimitStatus): void {
+    this.emitAudit(agentFigures(agentId, limit), 'BLOCK', limit.pct_used, 'refused');
   }
 
   /**
@@ -173,47 +132,40 @@ export class BudgetController {
     return 'HEALTHY';
   }
 
-  /**
-   * Emit budget events to the audit bus.
-   */
-  private emitBudgetEvent(
-    projectId: string,
-    pct: number,
-    budget: BudgetSnapshot,
-    actionTaken: string,
-    downgradedFrom?: PricingTier,
-    downgradedTo?: PricingTier,
-  ): void {
-    if (!this.auditBridge) return;
-
-    let eventType: string;
-    let outcome: EconomicsAuditEvent['outcome'];
-
-    if (actionTaken === 'monitor') {
-      eventType = ECONOMICS_EVENT_TYPES.BUDGET_WARNING;
-      outcome = 'warn';
-    } else if (actionTaken === 'pause') {
-      eventType = ECONOMICS_EVENT_TYPES.BUDGET_ENFORCEMENT;
-      outcome = 'deny';
-    } else {
-      eventType = ECONOMICS_EVENT_TYPES.BUDGET_BREACH;
-      outcome = 'warn';
+  /** One alert for each threshold reached for the first time this month with this cap. */
+  private async sendDueAlerts(figures: BudgetFigures, period: string): Promise<void> {
+    const levels = thresholdLevels();
+    const due = await claimBudgetAlerts(
+      figures.scope_type,
+      figures.scope_id,
+      period,
+      figures.cap_cents,
+      figures.spent_cents,
+      [...levels.keys()].filter((threshold) => figures.pct_used >= threshold),
+    );
+    for (const threshold of due) {
+      const level = levels.get(threshold)!;
+      this.emitAudit(figures, level, threshold, AUDIT[level].action);
+      this.onBudgetEvent?.({ ...figures, threshold_pct: threshold, threshold_action: level });
+      // Not awaited, like cost.recorded: a slow Event Router must not hold up metering.
+      void emitBudgetAlert({ ...figures, period, threshold_pct: threshold, threshold_action: level });
     }
+  }
 
+  private emitAudit(figures: BudgetFigures, level: BudgetAlertLevel, pct: number, actionTaken: string): void {
+    if (!this.auditBridge) return;
     this.auditBridge.emit({
-      event_type: eventType as EconomicsAuditEvent['event_type'],
+      event_type: AUDIT[level].event_type,
       agent_id: 'budget-controller',
       detail: {
-        scope_type: 'project',
-        scope_id: projectId,
+        scope_type: figures.scope_type,
+        scope_id: figures.scope_id,
         threshold_pct: pct,
-        spent_cents: budget.spent_cents,
-        cap_cents: budget.cap_cents,
+        spent_cents: figures.spent_cents,
+        cap_cents: figures.cap_cents,
         action_taken: actionTaken,
-        ...(downgradedFrom ? { downgraded_from: downgradedFrom } : {}),
-        ...(downgradedTo ? { downgraded_to: downgradedTo } : {}),
       },
-      outcome,
+      outcome: AUDIT[level].outcome,
     });
   }
 }

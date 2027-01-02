@@ -7,9 +7,8 @@
 // drives a real HTTP request through the production app until the resulting
 // audit event reaches a stub E-2 receiver.
 //
-// Scope: the 5 emitters that have a production caller. GracefulDegradation,
-// ChargebackEngine and CacheInvalidator have no production caller (they are
-// only re-exported from src/index.ts); see the T8 remediation report.
+// Scope: the 4 emitters that have a production caller. ChargebackEngine has
+// none (it is only re-exported from src/index.ts).
 // =============================================================================
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -90,7 +89,6 @@ describe('AE-11b audit bridge runtime wiring', () => {
   it('hands the same non-null bridge to every production emitter', () => {
     const wired = wireAuditedSystems(bridge, () => {});
     const emitters = {
-      tokenOptimizer: wired.tokenOptimizer,
       anomalyDetector: wired.anomalyDetector,
       budgetController: wired.budgetController,
       meteringEngine: wired.meteringEngine,

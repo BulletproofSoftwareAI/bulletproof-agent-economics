@@ -6,7 +6,47 @@ All notable changes to this project are documented here. Versions follow
 
 ## Unreleased
 
+An agent can have a monthly limit that is checked before a call, and a budget threshold sends one
+alert. Settings, routes and exports that had no effect are removed: read "Before you upgrade" first.
+
+### Before you upgrade
+- **`PUT /economics/projects/:id/budget` accepts `cap_cents` only.** `period_type`,
+  `inheritance_strategy`, `agent_weights`, `threshold_*_pct`, `alert_channels` and the channel
+  addresses now get 400. They were stored and never applied; take them out of your requests. Stored
+  values stay in the database and are not read.
+- **Run the migrations before you start the new version.** Migration 014 adds two tables and a column,
+  and drops the view `daily_cost_summary`. If a view of yours is built on it, the migration stops with
+  an error: drop that view first. Its figures can be computed from `cost_events`. No other data is removed.
+- **If you read `threshold_action` from `budget_update` messages:** it is now set once per threshold and
+  month, not in every message, and `DOWNGRADE` is now `WARN`. The audit events for thresholds also come
+  once. `project_id` is missing in messages about an agent's limit.
+- **Projects already over a threshold** get their alerts for this month with the next cost event.
+- **A limit for an agent that is already in `budget_configs`** (`scope_type` `agent`), which no route
+  could write, applies from now on to callers that ask.
+- Delete these variables from your settings; they are no longer read: `QDRANT_URL`, `OLLAMA_URL`,
+  `CACHE_TTL_*`, `CACHE_SEMANTIC_SIMILARITY_THRESHOLD`, `ROI_*` and `ALERT_*`.
+
+### Added
+- **Limits per agent.** `PUT`, `GET` and `DELETE /economics/agents/:id/budget` manage a monthly limit.
+  `POST /economics/agents/:id/reservations` reserves the estimated cost before a call and refuses when
+  the limit does not cover it or cannot be checked. A cost event with the `reservation_id` puts the
+  actual cost in its place. Only calls that are asked for are covered; see `docs/ADMINISTRATOR.md`,
+  "Limits per agent".
+- **Alerts, once per threshold and month**, for project budgets and agent limits: on the WebSocket, in
+  the audit events, and as `budget.threshold` at the Event Router. `GET .../budget` lists the last 20.
+
+### Removed
+- Routes: `POST /economics/routing/override`, `GET /economics/roi/:feature_id` and
+  `GET /economics/cache/stats`. Overrides changed no recommendation, and the other two had no figures.
+- Library exports: the alert channels (`AlertDispatcher`), the token optimizer and its cache layers, ROI
+  calculation, budget inheritance, automatic downgrade and session caps, with their types.
+- The WebSocket message `cache_savings`, the audit event `economics.cache_savings`, `total_savings_cents`
+  in chargeback reports, `cache_hit_rate` in `GET /economics/live` (both always 0), the withdrawn budget
+  fields in `GET /economics/projects/:id/budget`, and the view `daily_cost_summary`.
+- The dependencies `nodemailer` and `uuid`.
+
 ### Changed
+- The dashboard's alert feed shows budget alerts and anomalies, not every cost event.
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
 - The images are built on a newer `node:26-alpine` (Node 26.15.1).
 

@@ -35,7 +35,10 @@ vi.mock('../../database.js', () => ({
   transaction: vi.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({ query: vi.fn(async () => ({ rows: [] })) })),
   query: vi.fn(async () => ({ rows: [] })),
 }));
-vi.mock('../../metering/event-router-emitter.js', () => ({ emitCostRecorded: vi.fn(async () => {}) }));
+vi.mock('../../metering/event-router-emitter.js', () => ({
+  emitCostRecorded: vi.fn(async () => {}),
+  emitBudgetAlert: vi.fn(async () => {}),
+}));
 
 const { wireAuditedSystems } = await import('../server.js');
 const { WebSocketManager } = await import('../websocket.js');
@@ -80,6 +83,9 @@ describe('wireAuditedSystems broadcasts', () => {
     const budget = calls.find((c) => c.message.type === 'budget_update');
     expect(budget).toBeDefined();
     expect(budget!.projectId).toBe('project-7');
+    expect(budget!.message.data).toMatchObject({
+      scope_type: 'project', project_id: 'project-7', pct_used: 90, threshold_action: null, // no alert claimed
+    });
   });
 
   it('broadcasts routing_decision for /economics/route decisions, tagged with the agent', async () => {
@@ -136,8 +142,8 @@ describe('subscription filters apply end to end', () => {
       await mine.next('cost_event');
       // An unfiltered sentinel sent afterwards reaches every client in order,
       // so once `other` has it, any cost_event for it would already be there.
-      ws.broadcast({ type: 'cache_savings', data: { layer: 'prompt', savings_cents: 0, cumulative_savings_cents: 0 } });
-      await other.next('cache_savings');
+      ws.broadcast({ type: 'anomaly_alert', data: { agent_id: 'sentinel', cost_cents: 0, baseline_avg_cents: 0, multiplier: 0 } });
+      await other.next('anomaly_alert');
       expect(mine.got).toContain('cost_event');
       expect(other.got).not.toContain('cost_event');
       other.client.close();

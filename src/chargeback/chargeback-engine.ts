@@ -6,7 +6,6 @@
 import type { ChargebackReport } from '../types.js';
 import { ECONOMICS_EVENT_TYPES } from '../types.js';
 import { generateReport, reportToCSV, type ReportScope } from './report-generator.js';
-import { computeROI, getProjectROI } from './roi-calculator.js';
 import { AuditBusBridge } from '../audit/audit-bus-bridge.js';
 
 export class ChargebackEngine {
@@ -53,23 +52,5 @@ export class ChargebackEngine {
    */
   exportCSV(report: ChargebackReport): string {
     return reportToCSV(report);
-  }
-
-  /**
-   * Compute ROI for a specific feature.
-   */
-  async computeFeatureROI(
-    featureId: string,
-    projectId: string,
-    storyPoints: number,
-  ) {
-    return computeROI(featureId, projectId, storyPoints);
-  }
-
-  /**
-   * Get all ROI calculations for a project.
-   */
-  async getProjectROI(projectId: string) {
-    return getProjectROI(projectId);
   }
 }

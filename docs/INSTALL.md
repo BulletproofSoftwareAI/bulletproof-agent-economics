@@ -10,8 +10,7 @@
 
 Optional integration (degrades gracefully if absent): an Event Router
 (`EVENT_ROUTER_URL` plus `EVENT_ROUTER_TOKEN`; nothing is sent without the
-token). `QDRANT_URL` and `OLLAMA_URL` are read only by unused cache code and
-need not be set.
+token).
 
 ## Local (from source)
 
@@ -173,17 +172,18 @@ order by `npm run migrate`:
 |------|---------|
 | `001_cost_events.sql` | `cost_events` — raw metered actions |
 | `002_cost_ledger.sql` | `cost_ledger` — running totals per scope |
-| `003_budget_configs.sql` | `budget_configs` — budget caps + thresholds |
+| `003_budget_configs.sql` | `budget_configs` — project caps and agent limits |
 | `004_chargeback_reports.sql` | `chargeback_reports` |
-| `005_roi_calculations.sql` | `roi_calculations` |
-| `006_daily_summary_view.sql` | `daily_cost_summary` materialized view |
+| `005_roi_calculations.sql` | `roi_calculations` (no longer used) |
+| `006_daily_summary_view.sql` | `daily_cost_summary` materialized view (dropped by 014) |
 | `007_router_tiers.sql` | router-tier support |
 | `008_correlation_id.sql` | `cost_events.correlation_id` |
 | `009_cost_microcents.sql` | `cost_events.cost_microcents` — exact sub-cent cost |
 | `010_open_routed_tier.sql` | `routed_tier` accepts any tier in the pricing table (format check) |
 | `011_ledger_microcents_rest.sql` | `cost_ledger.cost_rest_microcents` — the part of a cent not yet in the totals |
-| `012_daily_summary_exact_cost.sql` | `daily_cost_summary` from the exact cost |
+| `012_daily_summary_exact_cost.sql` | `daily_cost_summary` from the exact cost (dropped by 014) |
 | `013_roi_ratio_range.sql` | wider `roi_calculations.roi_ratio` |
+| `014_agent_limits_and_alerts.sql` | `agent_cost_reservations`, `budget_alerts`, `budget_configs.enabled`; drops `daily_cost_summary` |
 
 ---
 

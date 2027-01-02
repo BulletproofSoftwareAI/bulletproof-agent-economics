@@ -123,6 +123,6 @@ describe('stored chargeback report', () => {
       { scope_type: 'project', scope_id: 'small', scope_name: 'small', total_cost_cents: 1, total_events: 3,
         total_input_tokens: 30, total_output_tokens: 6, model_breakdown: { m1: 1 } }, // 1.7
     ]);
-    expect(report.summary).toEqual({ total_cost_cents: 4, total_events: 9, total_savings_cents: 0 }); // 4.23
+    expect(report.summary).toEqual({ total_cost_cents: 4, total_events: 9 }); // 4.23
   });
 });

@@ -8,7 +8,6 @@ import {
   computeCostCents,
   computeCostMicroCents,
   estimateCostCents,
-  computeCacheSavingsCents,
   getPricing,
 } from '../cost-calculator.js';
 import { MODEL_PRICING } from '../../types.js';
@@ -179,20 +178,6 @@ describe('estimateCostCents', () => {
     // Haiku should be cheapest, Opus most expensive
     expect(haiku).toBeLessThan(sonnet);
     expect(sonnet).toBeLessThan(opus);
-  });
-});
-
-describe('computeCacheSavingsCents', () => {
-  it('computes input token savings', () => {
-    // 10000 tokens saved on Opus input: 10000 * 500 / 1M = 5 cents
-    const savings = computeCacheSavingsCents(10000, 'opus', 'input');
-    expect(savings).toBe(5);
-  });
-
-  it('computes output token savings', () => {
-    // 10000 tokens saved on Opus output: 10000 * 2500 / 1M = 25 cents
-    const savings = computeCacheSavingsCents(10000, 'opus', 'output');
-    expect(savings).toBe(25);
   });
 });
 

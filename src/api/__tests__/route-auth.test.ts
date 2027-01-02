@@ -2,11 +2,10 @@
 // POST /economics/route: who may call it.
 //
 // /route is the advisory routing lookup a UserPromptSubmit hook calls on every
-// prompt. It returns a recommendation and changes nothing an agent is bound by:
-// forcing a tier is POST /economics/routing/override, which is admin-only.
+// prompt. It returns a recommendation and changes nothing an agent is bound by.
 // /route is therefore open to any authenticated role, viewer included, so the
 // per-prompt hook can run on a least-privilege viewer token instead of an admin
-// token that could also change budgets and override routing. It is not open to
+// token that could also change budgets and record costs. It is not open to
 // anonymous callers (it sits behind authMiddleware), and it keeps the per-IP
 // limit. These tests pin that role contract on the real createApp().
 // =============================================================================
@@ -74,12 +73,15 @@ describe('POST /economics/route role contract', () => {
     expect((await app.post(`Bearer ${app.sign('admin')}`)).status).toBe(200);
   });
 
-  it('keeps POST /economics/routing/override admin-only (viewer gets 403)', async () => {
+  it.each([
+    ['post', '/economics/routing/override'],
+    ['get', '/economics/roi/feature-1'],
+    ['get', '/economics/cache/stats'],
+  ] as const)('no longer serves %s %s', async (method, path) => {
     const app = await startApp();
-    const res = await request(app.server)
-      .post('/economics/routing/override')
-      .set('Authorization', `Bearer ${app.sign('viewer')}`)
-      .send({ agent_id: 'agent-1', override_tier: 'example-tier', rationale: 'test' });
-    expect(res.status).toBe(403);
+    const res = await request(app.server)[method](path)
+      .set('Authorization', `Bearer ${app.sign('admin')}`)
+      .send({});
+    expect(res.status).toBe(404);
   });
 });

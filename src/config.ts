@@ -19,14 +19,6 @@ function envInt(key: string, fallback: number): number {
   return parsed;
 }
 
-function envFloat(key: string, fallback: number): number {
-  const raw = process.env[key];
-  if (raw === undefined || raw === '') return fallback;
-  const parsed = parseFloat(raw);
-  if (Number.isNaN(parsed)) throw new Error(`Invalid number for ${key}: ${raw}`);
-  return parsed;
-}
-
 // Listen address: an IP literal (IPv4 or IPv6) or `localhost`. Anything else
 // (a host name, an interface name, a typo) fails at startup rather than
 // binding somewhere unexpected.
@@ -77,9 +69,6 @@ export const config = {
   auditIngestTimeoutMs: envInt('GOVERNANCE_AUDIT_INGEST_TIMEOUT_MS', 2000),
   auditReplayIntervalMs: envInt('AUDIT_REPLAY_INTERVAL_MS', 15000),
 
-  // Qdrant
-  qdrantUrl: env('QDRANT_URL', 'http://localhost:6334'),
-
   // REQ-AE-003: Event Router — best-effort cost.recorded emission target.
   // A down/slow/erroring Event Router must never block the authoritative
   // Postgres cost write; the timeout bounds the fire-and-forget POST.
@@ -93,9 +82,6 @@ export const config = {
   // (sent as `Authorization: Bearer`). No token: emission is skipped.
   eventRouterToken: env('EVENT_ROUTER_TOKEN', ''),
   eventRouterEmitTimeoutMs: envInt('EVENT_ROUTER_EMIT_TIMEOUT_MS', 500),
-
-  // Ollama
-  ollamaUrl: env('OLLAMA_URL', 'http://localhost:11434'),
 
   // Server
   port: envInt('ECONOMICS_PORT', 8097),
@@ -134,15 +120,6 @@ export const config = {
   anomalyMultiplierThreshold: envInt('ANOMALY_MULTIPLIER_THRESHOLD', 10),
   anomalyBaselineWindowDays: envInt('ANOMALY_BASELINE_WINDOW_DAYS', 7),
 
-  // Cache TTLs
-  cacheTtlPromptMinutes: envInt('CACHE_TTL_PROMPT_MINUTES', 5),
-  cacheTtlSemanticHours: envInt('CACHE_TTL_SEMANTIC_HOURS', 24),
-  cacheTtlToolResponseMinutes: envInt('CACHE_TTL_TOOL_RESPONSE_MINUTES', 60),
-  cacheSemanticSimilarityThreshold: envFloat(
-    'CACHE_SEMANTIC_SIMILARITY_THRESHOLD',
-    0.95,
-  ),
-
   // REQ-057: "active" agents window for /economics/live — agents with a cost
   // event in the last N minutes count as active. Fixes an unbounded-growth
   // bug where metrics:live:active_agents (a plain Redis SET, never pruned)
@@ -159,21 +136,6 @@ export const config = {
   // effective table is built by src/metering/pricing-registry.ts from those
   // defaults, this optional JSON file, then PRICING_<TIER>_INPUT/OUTPUT/CACHE.
   pricingFile: env('ECONOMICS_PRICING_FILE', ''),
-
-  // ROI defaults
-  roiDeveloperRateCentsPerHour: envInt('ROI_DEVELOPER_RATE_CENTS_PER_HOUR', 15000),
-  roiHoursPerStoryPoint: envInt('ROI_HOURS_PER_STORY_POINT', 4),
-
-  // Alert channels
-  alertSlackWebhookUrl: env('ALERT_SLACK_WEBHOOK_URL', ''),
-  alertEmailSmtpHost: env('ALERT_EMAIL_SMTP_HOST', ''),
-  alertEmailSmtpPort: envInt('ALERT_EMAIL_SMTP_PORT', 587),
-  alertEmailFrom: env('ALERT_EMAIL_FROM', 'economics@bulletproofsoftware.ai'),
-  alertEmailRecipients: env('ALERT_EMAIL_RECIPIENTS', '')
-    .split(',')
-    .filter(Boolean),
-  alertWebhookUrl: env('ALERT_WEBHOOK_URL', ''),
-  alertWebhookSecret: env('ALERT_WEBHOOK_SECRET', ''),
 
   // Write batching for audit bus (ms)
   auditWriteBatchMs: 100,

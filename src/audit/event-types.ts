@@ -1,5 +1,5 @@
 // =============================================================================
-// src/audit/event-types.ts — 8 economics event type definitions
+// src/audit/event-types.ts — 7 economics event type definitions
 // Canonical from SHARED-audit-bus-schema.md
 // =============================================================================
 
@@ -46,9 +46,7 @@ export interface BudgetBreachDetail {
   threshold_pct: number;
   spent_cents: number;
   cap_cents: number;
-  action_taken: 'warn' | 'downgrade' | 'throttle';
-  downgraded_from?: string;
-  downgraded_to?: string;
+  action_taken: 'warn' | 'throttle';
 }
 
 export interface BudgetEnforcementDetail {
@@ -57,9 +55,7 @@ export interface BudgetEnforcementDetail {
   threshold_pct: number;
   spent_cents: number;
   cap_cents: number;
-  action_taken: 'pause';
-  checkpoint_saved: boolean;
-  tasks_queued: number;
+  action_taken: 'pause' | 'refused';
 }
 
 export interface AnomalyDetail {
@@ -85,16 +81,6 @@ export interface ModelRoutedDetail {
   selected_model: string;
   estimated_cost_cents: number;
   manual_override: boolean;
-  override_by?: string;
-  override_rationale?: string;
-}
-
-export interface CacheSavingsDetail {
-  layer: string;
-  key: string;
-  savings_cents: number;
-  tokens_saved: number;
-  cumulative_savings_cents: number;
 }
 
 export interface ChargebackGeneratedDetail {
@@ -114,7 +100,6 @@ export type EconomicsDetail =
   | BudgetEnforcementDetail
   | AnomalyDetail
   | ModelRoutedDetail
-  | CacheSavingsDetail
   | ChargebackGeneratedDetail;
 
 /**
@@ -136,8 +121,6 @@ export function eventTypeToOutcome(
     case ECONOMICS_EVENT_TYPES.ANOMALY_DETECTED:
       return 'deny';
     case ECONOMICS_EVENT_TYPES.MODEL_ROUTED:
-      return 'info';
-    case ECONOMICS_EVENT_TYPES.CACHE_SAVINGS:
       return 'info';
     case ECONOMICS_EVENT_TYPES.CHARGEBACK_GENERATED:
       return 'info';

@@ -61,19 +61,19 @@ minute (presence heartbeats included).
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/economics/projects/:id` | token | Project cost ledger + per-agent breakdown + current budget. |
-| `GET` | `/economics/projects/:id/budget` | token | Budget config + current spend. |
-| `PUT` | `/economics/projects/:id/budget` | **admin** | Upsert the project's monthly budget cap. Also stores thresholds, period type, inheritance strategy and alert channels, which have no effect ([not implemented](ADMINISTRATOR.md#not-implemented)). Rate-limited (20/min). |
+| `GET` | `/economics/projects/:id/budget` | token | Budget, current spend and the last 20 alerts. |
+| `PUT` | `/economics/projects/:id/budget` | **admin** | Set the project's monthly budget cap. The body has `cap_cents` only. Rate-limited (20/min). |
 
 ```bash
 curl -s -X PUT http://localhost:8097/economics/projects/proj-42/budget \
   -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"cap_cents":500000,"period_type":"monthly","threshold_warn_pct":80}'
+  -d '{"cap_cents":500000}'
 ```
 
 `cap_cents` must be a positive integer (anything else gets 400). The cap applies
-to the current calendar month (UTC). Stored defaults if omitted:
-`period_type=monthly`, `inheritance_strategy=POOL`, thresholds `60/80/90/100`,
-`alert_channels=["slack"]`.
+to the current calendar month (UTC). The fields earlier versions stored without
+applying them (`period_type`, `inheritance_strategy`, `agent_weights`,
+`threshold_*_pct`, `alert_channels` and the channel addresses) get 400 with their names.
 
 ### Agents
 
@@ -81,6 +81,39 @@ to the current calendar month (UTC). Stored defaults if omitted:
 |--------|------|------|-------------|
 | `GET` | `/economics/agents/:id/session` | token | Current (or `?session_id=`) session cost for an agent. |
 | `GET` | `/economics/agents/:id/ledger` | token | Last 12 ledger periods for an agent. |
+| `GET` | `/economics/agents/:id/budget` | token | The agent's limit with this month's figures (`limit` is `null` without one) and the last 20 alerts. |
+| `PUT` | `/economics/agents/:id/budget` | **admin** | Set the agent's monthly limit: `{ "cap_cents": 2000 }`. Rate-limited (20/min). |
+| `DELETE` | `/economics/agents/:id/budget` | **admin** | Remove the limit (404 if there is none). Rate-limited (20/min). |
+| `POST` | `/economics/agents/:id/reservations` | **admin** | Ask before a call. Make the call only when the answer has `"allowed": true`. |
+| `DELETE` | `/economics/agents/:id/reservations/:reservation_id` | **admin** | The call was not made: give the amount back (404 if the reservation is not open). |
+
+#### Keep an agent within its limit
+
+1. Before the call, ask with the tier, the input tokens and the most output tokens the call may use:
+
+```bash
+curl -s -X POST http://localhost:8097/economics/agents/builder-1/reservations \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"routed_tier":"sonnet","input_tokens":12000,"max_output_tokens":4000}'
+# -> 201 { "allowed": true, "reservation_id": "...", "expires_at": "...", "limit": { ... } }
+```
+
+| Answer | Meaning |
+|--------|---------|
+| 201, `allowed: true` | The estimated cost is reserved for 60 minutes. |
+| 200, `allowed: true`, `reservation_id: null` | The agent has no limit. |
+| 409, `allowed: false` | The limit does not cover this call. |
+| 400, `allowed: false` | The request is not valid. |
+| 503, `allowed: false` | The limit cannot be checked. Do not make the call. |
+
+Treat every other answer, and no answer, as a refusal too.
+
+2. After the call, send its cost event with the `reservation_id`. The actual cost then takes the
+   place of the estimate. If the call was not made, delete the reservation.
+
+`limit` has the figures before this request: `period`, `cap_cents`, `spent_cents`,
+`reserved_cents` and `pct_used`. What a limit does not cover is in
+[ADMINISTRATOR.md](ADMINISTRATOR.md#limits-per-agent).
 
 ### Trends & forecast
 
@@ -88,18 +121,17 @@ to the current calendar month (UTC). Stored defaults if omitted:
 |--------|------|------|-------------|
 | `GET` | `/economics/trends` | token | Daily cost history + a 14-day projection (daily mean × 14, band ± standard deviation × 14). `?days=` (max 90), `?project_id=`. |
 
-### Chargeback & ROI
+### Chargeback
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | `GET` | `/economics/chargeback` | token | Chargeback line items for a period. `?start=`, `?end=` (YYYY-MM-DD), `?scope=project\|agent\|department\|organization`. |
 | `GET` | `/economics/chargeback/export` | token | Same data as download. `?format=json\|csv`. CSV cells are quoted, and a cell that starts with `=`, `+`, `-`, `@`, tab or CR gets a leading `'` so a spreadsheet does not run it. `cost_cents` is rounded down per row; `cost_microcents` is the exact cost (1 cent = 1,000,000), and `report_total_cost_cents` is the total of the whole export, the same on every row (do not add it up). |
-| `GET` | `/economics/roi/:feature_id` | token | Reads `roi_calculations` for a feature (404 if none). The service never writes that table, so this is 404 unless you insert rows yourself. |
 
 Chargeback counts every `cost_events` row, so the zero-cost rows written by
-`/economics/route` previews (project `routing-preview`) and routing overrides
-(project `manual-override`) appear as line items with 0 cost and add to
-`total_events`.
+`/economics/route` previews (project `routing-preview`) appear as line items with
+0 cost and add to `total_events`. So do the `manual-override` rows an earlier
+version may have written.
 
 ```bash
 curl -s "http://localhost:8097/economics/chargeback/export?format=csv&start=2026-07-01&end=2026-07-31" \
@@ -112,13 +144,10 @@ curl -s "http://localhost:8097/economics/chargeback/export?format=csv&start=2026
 |--------|------|------|-------------|
 | `POST` | `/economics/route` | token¹ | Advisory routing recommendation for a task (does not record a cost). |
 | `GET` | `/economics/routing/history` | token | Routing decision log. `?limit=` (max 200). |
-| `POST` | `/economics/routing/override` | **admin** | Record a manual tier choice for an agent in the routing history (a zero-cost `manual-override` row). It does not change later `/economics/route` recommendations and emits no audit event. Rate-limited (10/min). |
 
 ¹ `/economics/route` takes a token with **any role, viewer included**, by design.
 It is an advisory lookup: it returns a recommendation and binds no agent to it,
-so a per-prompt hook can call it with a least-privilege viewer token. Recording
-a manual override is `POST /economics/routing/override`, which stays
-admin-only. Each call writes one zero-cost `routing-preview` row to
+so a per-prompt hook can call it with a least-privilege viewer token. Each call writes one zero-cost `routing-preview` row to
 `cost_events` (when the database is reachable), which the routing history
 reads, and counts against the per-IP rate limit. Those rows also appear in
 chargeback, `GET /economics/anomalies` baselines and, when it is an agent's
@@ -135,12 +164,6 @@ curl -s -X POST http://localhost:8097/economics/route \
 The response also carries a `media` field: if the task description matches an
 image / video / TTS intent, it returns `{ modality, tier }`
 (`nano-banana-pro` / `veo` / `elevenlabs`).
-
-### Cache
-
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| `GET` | `/economics/cache/stats` | token | Per-layer cache statistics from the TokenOptimizer. No request path uses a cache layer, so every figure is 0. |
 
 ### Anomalies
 
@@ -176,10 +199,14 @@ and `latency_ms` (default 0) must be integers from 0 to 2,147,483,647, or the
 request gets 400; so does an event whose computed cost exceeds 2,147,483,647 cents,
 however large, and nothing is recorded for it. Costs are always integer cents:
 an event's `cost_cents` is rounded down, so a call under one cent shows 0. Totals (project
-budgets, ledger, chargeback, ROI, trends) add up the exact cost and are rounded down once. The hourly
+budgets, agent limits, ledger, chargeback, trends) add up the exact cost and are rounded down once. The hourly
 rate of `/economics/live` comes from the exact cost too and is rounded to the nearest cent (a half goes
-up), and an ROI ratio is worked out from it before any rounding. So the total of a report can be higher than the sum of its lines. The response does not carry a budget
-decision; budget checks are reported over the WebSocket only.
+up). So the total of a report can be higher than the sum of its lines. The response does not carry a budget
+decision; thresholds are reported as [alerts](ADMINISTRATOR.md#alerts).
+
+`reservation_id` (optional) closes the reservation made for this call; anything but a UUID gets 400.
+If no open reservation of this agent has the id, the cost is still recorded and the API logs a
+warning; the response does not show it. A presence heartbeat does not close a reservation.
 
 ## WebSocket stream
 
@@ -199,14 +226,17 @@ Subscribe to filter by project/agent:
 { "type": "subscribe", "projects": ["proj-42"], "agents": ["builder-1"] }
 ```
 
-`budget_update` messages are filtered by project and `anomaly_alert` /
-`routing_decision` by agent; `cost_event` by both. Without a subscription, or
+`budget_update` messages are filtered by project, or by agent for an agent's limit, and
+`anomaly_alert` / `routing_decision` by agent; `cost_event` by both. Without a subscription, or
 for a list you did not send, a client receives everything.
 
-Broadcast message types: `cost_event` (each recorded cost event),
-`budget_update` (after each cost event of a capped project), `anomaly_alert`,
-`routing_decision` (each `/economics/route` call) and `cache_savings` (defined,
-but not sent in practice: no request uses a cache layer).
+Broadcast message types: `cost_event` (each recorded cost event), `budget_update`,
+`anomaly_alert` and `routing_decision` (each `/economics/route` call).
+
+`budget_update` comes after each cost event of a capped project with the current figures, and then
+`threshold_pct` and `threshold_action` are `null`. An alert is a `budget_update` in which both are
+set (`MONITOR`, `WARN`, `THROTTLE` or `BLOCK`); it comes once per threshold and month.
+`scope_type` is `project` or `agent`, and `scope_id` its id.
 
 ## Dashboard
 
@@ -217,7 +247,7 @@ and `/economics/trends` and subscribes to the WebSocket stream. It renders:
 - **Spend vs Budget** — per-project bars with threshold coloring.
 - **Trend Chart** — daily history with forecast band.
 - **Routing Feed** — recent routing decisions.
-- **Alert Feed** — budget/anomaly/cost events streamed over WebSocket.
+- **Alert Feed** — budget alerts and anomalies streamed over WebSocket.
 
 A green/red dot in the header reflects the live WebSocket connection state.
 

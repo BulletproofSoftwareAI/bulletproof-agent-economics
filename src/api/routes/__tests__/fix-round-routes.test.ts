@@ -5,8 +5,8 @@
 //     (a NaN latency used to reach the parallel Redis update and then fail the
 //     INSERT, leaving Redis spend/baseline counting an event that was refused);
 //   - PUT /projects/:id/budget refuses a fractional cap_cents with 400;
-//   - each rateLimit() call has its own counter (budget PUTs used to consume
-//     the routing-override budget);
+//   - each rateLimit() call has its own counter (one route's calls used to
+//     consume another route's budget);
 //   - GET /economics/anomalies uses ANOMALY_MULTIPLIER_THRESHOLD and
 //     ANOMALY_BASELINE_WINDOW_DAYS instead of a hard-coded 10x / 7 days.
 // Postgres is mocked; nothing here opens a network connection.
@@ -169,14 +169,13 @@ describe('PUT /economics/projects/:id/budget cap_cents', () => {
 describe('rateLimit() factory', () => {
   it('gives each limiter its own counter', async () => {
     const app = express();
-    // Mirrors the routes: PUT budget is rateLimit(20), POST override rateLimit(10).
     app.get('/budget', rateLimit(20, 60_000), (_req, res) => { res.send('a'); });
-    app.get('/override', rateLimit(2, 60_000), (_req, res) => { res.send('b'); });
+    app.get('/other', rateLimit(2, 60_000), (_req, res) => { res.send('b'); });
     for (let i = 0; i < 5; i++) expect((await request(app).get('/budget')).status).toBe(200);
-    // Five budget calls must not use up the override limiter's budget of 2.
-    expect((await request(app).get('/override')).status).toBe(200);
-    expect((await request(app).get('/override')).status).toBe(200);
-    expect((await request(app).get('/override')).status).toBe(429);
+    // Five budget calls must not use up the other limiter's budget of 2.
+    expect((await request(app).get('/other')).status).toBe(200);
+    expect((await request(app).get('/other')).status).toBe(200);
+    expect((await request(app).get('/other')).status).toBe(429);
   });
 });
 
