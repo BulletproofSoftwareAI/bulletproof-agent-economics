@@ -344,6 +344,7 @@ node --env-file=.env dist/api/server.js
 Before `docker compose pull`, look at the `image:` lines of `compose.yaml`: they must name the new version.
 If you run the dashboard, write `docker compose --profile dashboard` for `docker compose` in the `pull` and
 `up` commands, also on the way back. Without it the dashboard stays at its old version.
+On a tag checkout, run `git switch main` before `git pull`.
 Look at the dump before you go on: it must not be empty. Redis is not in it, and the migrations do not
 touch Redis. If a migration stops, its own changes are undone and the earlier ones stay. Correct the
 cause and run the migrations again, or go back.
@@ -357,6 +358,9 @@ docker compose -f compose.before-upgrade.yaml up -d --wait
 # From source
 git checkout v1.2.1 && npm ci && npm run build && node --env-file=.env dist/api/server.js
 ```
+
+`compose.before-upgrade.yaml` starts the version it names; copied at tag v1.2.1, that is 1.2.0. Until you
+upgrade again, use `-f compose.before-upgrade.yaml` in every command: `compose.yaml` names the new version.
 
 - **Limits per agent stop applying.** 1.2.1 has no reservation route and answers 404. A caller that goes
   on after a 404 is no longer held to any limit; one that treats it as a refusal stays stopped. The limits

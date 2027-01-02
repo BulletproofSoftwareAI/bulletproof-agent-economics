@@ -37,6 +37,7 @@ alert. Settings, routes and exports that had no effect are removed: read "Before
   new images only once they are published and pinned; until then these steps start 1.2.1 again.
   If you run the dashboard, write `docker compose --profile dashboard` for `docker compose` in the
   `pull` and `up` commands, also on the way back. Without it the dashboard stays at its old version.
+  On a tag checkout, run `git switch main` before `git pull`.
 
   Save the definition of each view or function that is listed and drop it before step 3. If you miss
   one, nothing is lost: the migration stops, undoes its changes, and passes once that object is dropped.
@@ -44,7 +45,8 @@ alert. Settings, routes and exports that had no effect are removed: read "Before
 - **The way back to 1.2.1** needs no restore: `docker compose stop economics-api`, then
   `docker compose -f compose.before-upgrade.yaml up -d --wait`. 1.2.1 ignores what migration 014 added.
   **Limits per agent stop applying**: 1.2.1 has no reservation route, so it answers 404 and refuses
-  nothing. The new alerts stop too.
+  nothing. The new alerts stop too. `compose.before-upgrade.yaml` starts the version it names; copied at tag
+  v1.2.1, that is 1.2.0. Until you upgrade again, use `-f compose.before-upgrade.yaml` in every command.
 - **If you import this package as a library**, read "Removed from the library" below.
   `checkBudget()` with more than the project id, and `BudgetController.onEvent()`, now fail with a
   `TypeError`. `checkBudget()` also needs Postgres with migration 014 once a threshold is reached.
@@ -137,9 +139,9 @@ Types:
 - The dashboard's alert feed shows budget alerts and anomalies, not every cost event.
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
 - The images are built on a newer `node:26-alpine` (Node 26.15.1).
-- **`compose.yaml` starts the 1.2.1 images**; in the 1.2.1 tag it still starts 1.2.0, whose API has `ws` 8.23.2 with CVE-2026-162250 and
-  CVE-2026-162251. An existing Compose install: run `docker compose stop economics-api`, take the new file and run
-  `docker compose up -d --wait`. The data volumes stay.
+- **`compose.yaml` starts the 1.2.1 images** until the 2.0.0 images are published and pinned. In the 1.2.1 tag it still
+  starts 1.2.0, whose API has `ws` 8.23.2 with CVE-2026-162250 and CVE-2026-162251. To upgrade an existing install,
+  follow "Before you upgrade" above.
 - **Each release attaches a compose file that starts exactly that release**,
   `bulletproof-agent-economics-docker-compose.yml`, pinned by digest and listed in the checksum file. The `compose.yaml` inside
   a tag names the release before it. See docs/INSTALL.md. It names the API, migrations and dashboard images. Nothing to do for an existing install.
