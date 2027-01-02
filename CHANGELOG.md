@@ -9,6 +9,12 @@ All notable changes to this project are documented here. Versions follow
 ### Changed
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
 - The images are built on a newer `node:26-alpine` (Node 26.15.1).
+- **`compose.yaml` starts the 1.2.1 images**; in the 1.2.1 tag it still starts 1.2.0, whose API has `ws` 8.23.2 with CVE-2026-162250 and
+  CVE-2026-162251. An existing Compose install: run `docker compose stop economics-api`, take the new file and run
+  `docker compose up -d --wait`. The data volumes stay.
+- **Each release attaches a compose file that starts exactly that release**,
+  `bulletproof-agent-economics-docker-compose.yml`, pinned by digest and listed in the checksum file. The `compose.yaml` inside
+  a tag names the release before it. See docs/INSTALL.md. It names the API, migrations and dashboard images. Nothing to do for an existing install.
 
 ## 1.2.1 — 2026-12-31
 

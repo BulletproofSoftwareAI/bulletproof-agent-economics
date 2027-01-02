@@ -32,6 +32,7 @@ on:
     branches: [main]
     paths:
       - .github/workflows/release.yml
+      - compose.yaml
       - .trivyignore
       - .gitleaks.toml
       - .gitleaksignore
@@ -56,6 +57,8 @@ concurrency:
 
 jobs:
   api:
+    # Runs last: compose.yaml names all three images, and the other two digests come from here.
+    needs: [dashboard, migrations]
     # A called workflow's jobs may not ask for more than the caller grants, and GitHub checks
     # that before any job starts, so these are granted even for a dry run, which uses none.
     permissions:
@@ -69,6 +72,11 @@ jobs:
       context: .
       target: api
       per_image_assets: true
+      # Attached as bulletproof-agent-economics-docker-compose.yml, set to this release's images.
+      compose_file: compose.yaml
+      compose_images: |
+        ${{ needs.dashboard.outputs.image }}@${{ needs.dashboard.outputs.digest }}
+        ${{ needs.migrations.outputs.image }}@${{ needs.migrations.outputs.digest }}
       platforms: linux/amd64,linux/arm64
       tag: ${{ github.event.release.tag_name || inputs.tag || '' }}
       # Only a published release, or a dispatch that turns dry_run off, pushes and signs.

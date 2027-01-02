@@ -81,6 +81,28 @@ npx vitest run         # tests
 
 ## Docker
 
+### Docker Compose
+
+[`compose.yaml`](../compose.yaml) runs the published images with their own Postgres and Redis; the README has
+the [commands](../README.md#with-docker-compose-brings-its-own-postgres-and-redis).
+
+The `compose.yaml` inside a release tag names the image of the release before it, because an image
+digest exists only after the release. Every release after 1.2.1 therefore attaches
+`bulletproof-agent-economics-docker-compose.yml`: the same file, set to exactly that release's
+images (API, migrations and dashboard). To install one release, check out its tag and put that file in place of `compose.yaml`:
+
+```bash
+v=X.Y.Z   # the release, newer than 1.2.1
+base=https://github.com/BulletproofSoftwareAI/bulletproof-agent-economics/releases/download/v$v
+curl -fsSLO "$base/bulletproof-agent-economics-docker-compose.yml"
+curl -fsSLO "$base/bulletproof-agent-economics-api.SHA256SUMS"
+sha256sum -c --ignore-missing bulletproof-agent-economics-api.SHA256SUMS &&   # macOS: shasum -a 256 -c --ignore-missing
+  mv bulletproof-agent-economics-docker-compose.yml compose.yaml &&
+  docker compose up -d --wait
+```
+
+### Build the images
+
 The root [`Dockerfile`](../Dockerfile) is multi-stage and produces two runtime
 targets, both running as the non-root `node` user. Dependencies are installed
 and compiled in build stages; the runtime images carry `node`, `node_modules`
