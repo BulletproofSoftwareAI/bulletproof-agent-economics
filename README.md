@@ -4,10 +4,11 @@
 
 ![bulletproof-agent-economics — overview](docs/media/infographic.png)
 
-*The service does not send Slack/email notifications, throttle or block agents, or compute ROI: budget thresholds are reported, not enforced (see below).*
+*A project budget is reported, not enforced. The limit of an agent refuses a call only when the caller asks first (see below). There are no Slack or email messages and no ROI figures.*
 
 `bulletproof-agent-economics` tracks what your agents cost, reports spend against
-monthly project budgets, recommends the most cost-effective model tier for a task,
+monthly project budgets, refuses calls over an agent's monthly limit when asked before
+the call, recommends the most cost-effective model tier for a task,
 and produces chargeback reports.
 It's a TypeScript service backed by Postgres + Redis, with a dashboard.
 
@@ -16,9 +17,14 @@ It's a TypeScript service backed by Postgres + Redis, with a dashboard.
 - **Metering** — records per-request cost events (tokens × model pricing) into a
   cost ledger.
 - **Budget monitoring** — a monthly spend cap per project. After each cost event
-  the service compares the month's spend with the cap and reports threshold
-  crossings as WebSocket `budget_update` messages (and audit events). It is
-  advisory: no call is blocked, throttled or downgraded.
+  the service compares the month's spend with the cap. It is advisory: no call is
+  blocked or throttled.
+- **Limits per agent** — a monthly limit for one agent. The caller asks before a call
+  (`POST /economics/agents/:id/reservations`) and is refused when the limit does not
+  cover it, or when the limit cannot be checked. It covers only calls that are asked for.
+- **Alerts** — one event per threshold and month, for a project budget and for an
+  agent's limit: on the WebSocket, in the audit events and as `budget.threshold` at the
+  Event Router.
 - **Model routing** — recommends a model tier for a task by capability + cost
   (`POST /economics/route`, advisory).
 - **Chargeback** — chargeback reports (JSON or CSV) per project, agent,
@@ -27,13 +33,8 @@ It's a TypeScript service backed by Postgres + Redis, with a dashboard.
   rolling baseline (WebSocket `anomaly_alert` and `GET /economics/anomalies`).
 - **Dashboard** — a Vite/React UI over the metrics.
 
-**Not implemented in the service** (some exist only as exported library code
-that the API never runs): sending alerts by Slack, email or webhook; per-agent or
-per-session caps; budget inheritance (EQUAL / WEIGHTED / POOL); daily, weekly or
-session budget periods; per-project threshold overrides; automatic tier
-downgrade; routing overrides that change later recommendations; ROI
-calculation; the token-optimizer cache layers. See
-[docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#not-implemented) for the list.
+What the limits and alerts do not cover:
+[docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#limits-per-agent).
 
 ## Run it
 
@@ -112,10 +113,12 @@ Releases are versioned (semver, `package.json` is the single version source)
 and listed in [CHANGELOG.md](CHANGELOG.md). To update: stop every running API instance, pull the new
 release, run `npm ci && npm run build && npm run migrate`, then start. With Docker Compose, run
 `docker compose stop economics-api`, pull the new release and run `docker compose up -d --wait`:
-`compose.yaml` runs the `migrations` job before the API. Migrations are idempotent and tracked. `compose.yaml` pins images by digest, which exists only
+`compose.yaml` runs the `migrations` job before the API. Back up first: the full commands, and the way
+back, are in [docs/ADMINISTRATOR.md](docs/ADMINISTRATOR.md#upgrade-and-back-to-121). Migrations are idempotent and tracked. `compose.yaml` pins images by digest, which exists only
 after a release is published. At a release's own tag it therefore names older images (1.2.0 at tag
 `v1.2.1`) or builds from the source (`v1.1.7`); `main` names the new ones once they are pinned
-there. The `image:` lines show which version you get.
+there. Every release after 1.2.1 attaches a compose file that starts exactly its own images
+([docs/INSTALL.md](docs/INSTALL.md#docker-compose)). The `image:` lines show which version you get.
 
 Pairs with [bulletproof-event-router](https://github.com/BulletproofSoftwareAI/bulletproof-event-router)
 and [bulletproof-metrics-engine](https://github.com/BulletproofSoftwareAI/bulletproof-metrics-engine),
@@ -138,8 +141,8 @@ npx vitest run       # tests
 - [docs/PRICING.md](docs/PRICING.md) — the pricing table and how to update it.
 - [docs/audit-forwarder.md](docs/audit-forwarder.md) — optional governance audit forwarder.
 - [docs/SBOM.md](docs/SBOM.md) — software bill of materials.
-- [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 1.2.1
-  (Trivy, 2026-12-31, linux/amd64 and linux/arm64): api, migrations and dashboard images,
+- [docs/SECURITY-ACCEPTED-RISK.md](docs/SECURITY-ACCEPTED-RISK.md) — container image scan for 2.0.0
+  (Trivy, 2027-01-01, linux/amd64 and linux/arm64): api, migrations and dashboard images,
   0 critical / 0 high, nothing accepted.
 - [docs/scan/scan-report.md](docs/scan/scan-report.md) — source-code scan report (Code Hardener,
   2026-07-24, 1.0.x tree; not re-run for 1.1.0).

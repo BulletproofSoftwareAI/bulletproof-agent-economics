@@ -69,14 +69,16 @@ ECONOMICS_BUDGET_BREACH        = "economics.budget_breach"
 ECONOMICS_BUDGET_ENFORCEMENT   = "economics.budget_enforcement"
 ECONOMICS_ANOMALY_DETECTED     = "economics.anomaly_detected"
 ECONOMICS_MODEL_ROUTED         = "economics.model_routed"
-ECONOMICS_CACHE_SAVINGS        = "economics.cache_savings"
 ECONOMICS_CHARGEBACK_GENERATED = "economics.chargeback_generated"
 ```
 
-The API service does not emit `economics.cache_savings` or
-`economics.chargeback_generated` today: their emitters (the token-optimizer
-cache layers and `ChargebackEngine`) are library code that no request path
-runs. `POST /economics/routing/override` emits no audit event.
+A threshold alert is sent once per threshold and month: `economics.budget_warning` for the
+lowest threshold, `economics.budget_breach` for the next two and `economics.budget_enforcement`
+for the highest. A call refused because of an agent's limit gives
+`economics.budget_enforcement` with `action_taken: "refused"`, each time.
+
+The API service does not emit `economics.chargeback_generated` today: its emitter
+(`ChargebackEngine`) is library code that no request path runs.
 
 ## Health / Monitoring
 

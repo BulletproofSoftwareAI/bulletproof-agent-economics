@@ -28,13 +28,6 @@ describe('sums of cost', () => {
       .filter((f) => /SUM\(\s*(\w+\.)?cost_cents/i.test(readFileSync(join(ROOT, 'src', f), 'utf-8')));
     expect(wrong).toEqual([]);
   });
-
-  it('neither does the daily summary, as the last migration defines it', () => {
-    const last = readdirSync(MIGRATIONS_DIR).sort().map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf-8'))
-      .filter((sql) => /CREATE MATERIALIZED VIEW[\w\s]* daily_cost_summary/i.test(sql)).at(-1);
-    expect(last).toMatch(/SUM\(\s*cost_microcents/i);
-    expect(last).not.toMatch(/SUM\(\s*cost_cents/i);
-  });
 });
 
 const LIVE_DB = process.env.TEST_DATABASE_URL;
@@ -165,39 +158,6 @@ describe.skipIf(!LIVE_DB || !LIVE_REDIS)('calls under one cent, live Postgres an
     const stored = await generateReport(today, today, 'project');
     expect(stored.line_items[0]).toMatchObject({ total_cost_cents: 51, model_breakdown: { small: 51 } });
     expect(stored.summary.total_cost_cents).toBe(51);
-    const { computeROI } = await import('../../chargeback/roi-calculator.js');
-    expect((await computeROI(`f-${id}`, project, 1)).ai_cost_cents).toBe(51);
-    await admin.query('REFRESH MATERIALIZED VIEW daily_cost_summary');
-    expect((await admin.query('SELECT total_cost_cents, total_cost_microcents, event_count FROM daily_cost_summary')).rows)
-      .toEqual([{ total_cost_cents: '51', total_cost_microcents: '51000000', event_count: '200' }]);
-  });
-
-  it('stores the ROI of a feature that cost one cent', async () => {
-    const roi = { project_id: `${project}-roi`, feature_id: `g-${id}`, agent_id: `g-${id}` };
-    await record(4, roi); // 1.02 cents
-    const { computeROI, getProjectROI } = await import('../../chargeback/roi-calculator.js');
-    expect((await computeROI(roi.feature_id, roi.project_id, 1)).roi_ratio).toBe(58_823.5294); // 60000 / 1.02
-    expect((await getProjectROI(roi.project_id))[0]).toMatchObject({ ai_cost_cents: 1, roi_ratio: 58_823.5294 });
-    await computeROI(roi.feature_id, roi.project_id, 99_999.9); // the most story points the table holds
-    await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
-  });
-
-  it('stores every digit of a large ROI ratio', async () => {
-    const roi = { project_id: `${project}-digits`, feature_id: `h-${id}`, agent_id: `h-${id}` };
-    await admin.query(
-      `INSERT INTO cost_events (event_id, event_type, agent_id, session_id, project_id, feature_id, model, input_tokens,
-                                output_tokens, cost_cents, cost_microcents, latency_ms, routed_tier)
-       VALUES (gen_random_uuid(), 'llm_call', $1, 's', $2, $3, 'm', 0, 0, 0, 31, 1, 'haiku')`,
-      [roi.agent_id, roi.project_id, roi.feature_id]);
-    const { computeROI, getProjectROI } = await import('../../chargeback/roi-calculator.js');
-    for (let i = 0; i < 2; i++) { // a new row, and the same row again
-      await computeROI(roi.feature_id, roi.project_id, 1000);
-      expect((await admin.query('SELECT roi_ratio::text AS r FROM roi_calculations WHERE feature_id = $1', [roi.feature_id])).rows)
-        .toEqual([{ r: '1935483870967.7419' }]); // 60,000,000 cents / 31 micro-cents
-    }
-    const { roi_ratio } = await computeROI(roi.feature_id, roi.project_id, 471);
-    expect([roi_ratio, (await getProjectROI(roi.project_id))[0].roi_ratio]).toEqual([911_612_903_225.8065, 911_612_903_225.8065]);
-    await admin.query('DELETE FROM cost_events WHERE feature_id = $1', [roi.feature_id]);
   });
 
   it('the total of a report is rounded once, not once per line', async () => {

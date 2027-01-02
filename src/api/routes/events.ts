@@ -9,6 +9,7 @@ import { CostOutOfRangeError, MeteringEngine, PG_INT4_MAX } from '../../metering
 import type { MeterCallInput } from '../../metering/metering-engine.js';
 import type { CostEventType, PricingTier } from '../../types.js';
 import { isKnownTier, knownTiers } from '../../metering/pricing-registry.js';
+import { isUuid } from '../../budget/agent-limit.js';
 import { adminOnly, authenticate, type AuthPayload } from '../middleware/auth.js';
 
 const router = Router();
@@ -159,6 +160,12 @@ router.post('/events', adminOnly, ingestRateLimit, async (req, res) => {
       counts[k] = n;
     }
 
+    // Refused rather than ignored: an unsettled reservation keeps counting against the limit.
+    if (body.reservation_id !== undefined && !isUuid(body.reservation_id)) {
+      res.status(400).json({ error: 'Invalid field: reservation_id must be a UUID' });
+      return;
+    }
+
     const input: MeterCallInput = {
       event_type: eventType,
       agent_id: body.agent_id as string,
@@ -175,6 +182,7 @@ router.post('/events', adminOnly, ingestRateLimit, async (req, res) => {
       routed_tier: routedTier,
       manual_override: !!body.manual_override,
       override_by: typeof body.override_by === 'string' ? body.override_by : undefined,
+      reservation_id: body.reservation_id,
     };
     const event = await metering.recordCostEvent(input);
     res.status(201).json({ recorded: true, event_id: event.event_id, cost_cents: event.cost_cents });

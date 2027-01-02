@@ -1,6 +1,6 @@
 # Software Bill of Materials — bulletproof-agent-economics
 
-**Release: 1.2.1** (`package.json` version). Regenerated 2026-12-31 with npm 11.20.0 for the `ws` update: 82 components, as in 1.2.0 and 1.1.8 (1.1.5 to 1.1.7 listed 81; 1.1.0 to 1.1.4 listed 84). The image ships 115 runtime packages, so `npm sbom --omit dev` leaves 33 out, `uuid` among them; see "What the JSON leaves out" below.
+**Release: 2.0.0** (`package.json` version). Regenerated 2027-01-01 with npm's built-in `npm sbom`: 81 components (1.2.1, 1.2.0 and 1.1.8 listed 82). The image ships 113 runtime packages, so `npm sbom --omit dev` leaves 32 out; see "What the JSON leaves out" below.
 
 A machine-readable CycloneDX 1.5 SBOM is committed at
 [`agent-economics.cyclonedx.json`](agent-economics.cyclonedx.json), generated
@@ -16,11 +16,11 @@ npm sbom --sbom-format cyclonedx --omit dev \
 `npm sbom` names the root component after the checkout directory; the `node`
 step sets it to the package name (`agent-economics`) so the file is the same
 whatever the clone is called. The root `bom-ref` and `purl`
-(`pkg:npm/agent-economics@1.2.1`) come from `package.json` either way.
+(`pkg:npm/agent-economics@2.0.0`) come from `package.json` either way.
 
 ## Summary
 
-- **Runtime components (production, `--omit dev`): 82**
+- **Runtime components (production, `--omit dev`): 81**
 - **License distribution:**
 
 | License | Count |
@@ -29,10 +29,9 @@ whatever the clone is called. The root `bom-ref` and `purl`
 | ISC | 4 |
 | Apache-2.0 | 2 |
 | BSD-3-Clause | 1 |
-| MIT-0 | 1 |
 
 All runtime dependencies use permissive OSI-approved licenses (MIT / ISC /
-Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
+Apache-2.0 / BSD-3-Clause). No copyleft licenses are present.
 
 ## Direct runtime dependencies
 
@@ -42,11 +41,9 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 | `express` | 5.3.0 | MIT |
 | `express-rate-limit` | 8.7.6 | MIT |
 | `helmet` | 9.0.0 | MIT |
-| `ioredis` | 6.1.1 | MIT |
+| `ioredis` | 6.2.0 | MIT |
 | `jsonwebtoken` | 9.0.3 | MIT |
-| `nodemailer` | 10.6.5 | MIT-0 |
 | `pg` | 8.23.1 | MIT |
-| `uuid` | 14.0.3 | MIT |
 | `ws` | 8.23.4 | MIT |
 | `zod` | 4.6.7 | MIT |
 
@@ -88,15 +85,18 @@ Apache-2.0 / BSD-3-Clause / MIT-0). No copyleft licenses are present.
 > 1.2.1 updates `ws` (8.23.2 → 8.23.4). No package joins or leaves the list.
 > `npm audit --omit=dev` reports 0 vulnerabilities, at the root and in `src/dashboard`
 > (audit run 2026-12-31).
+>
+> 2.0.0 removes `nodemailer` and `uuid` and updates `ioredis` (6.1.1 → 6.2.0).
+> `npm audit --omit=dev` reports 0 vulnerabilities, at the root and in `src/dashboard`
+> (audit run 2027-01-01).
 
 ## What the JSON leaves out
 
-`package-lock.json` holds **115** distinct runtime packages (name and version, `"dev"` not set),
+`package-lock.json` holds **113** distinct runtime packages (name and version, `"dev"` not set),
 and `npm ci --omit=dev`, which the image build runs, installs all of them. `npm sbom --omit dev`
-lists **82**. The 33 it leaves out are runtime packages all the same (`npm ls <name> --omit dev`
+lists **81**. The 32 it leaves out are runtime packages all the same (`npm ls <name> --omit dev`
 shows each one under a runtime dependency):
 
-- the direct dependency `uuid` 14.0.3;
 - under `express`: `cookie-signature` 1.2.2, `qs` 6.17.0 and its `side-channel` chain
   (`side-channel`, `side-channel-list`, `side-channel-map`, `side-channel-weakmap`,
   `object-inspect`, `call-bound`, `call-bind-apply-helpers`, `get-intrinsic`, `get-proto`,
@@ -131,8 +131,7 @@ Image scan results for this release: [SECURITY-ACCEPTED-RISK.md](SECURITY-ACCEPT
 
 - **PostgreSQL** — authoritative ledger.
 - **Redis** — live counters + pub/sub.
-- Optional: Event Router (best-effort, non-blocking). `QDRANT_URL` and `OLLAMA_URL` are read
-  only by unused cache code; no request path needs Qdrant or Ollama.
+- Optional: Event Router (best-effort, non-blocking).
 
 ---
 

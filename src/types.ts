@@ -30,7 +30,7 @@ export type ModelTier =
 // Any tier present in the effective pricing table: the built-in ModelTier
 // names above plus any tier an operator adds through ECONOMICS_PRICING_FILE
 // (see src/metering/pricing-registry.ts and docs/PRICING.md). The router only
-// ever chooses built-in tiers; metering and overrides accept any loaded tier.
+// ever chooses built-in tiers; metering accepts any loaded tier.
 export type PricingTier = ModelTier | (string & {});
 
 // Built-in DEFAULT prices. These are defaults, not the source of truth for a
@@ -186,7 +186,13 @@ export type CostEventType = 'llm_call' | 'tool_use' | 'external_api' | 'cache_hi
 // ---------------------------------------------------------------------------
 // Budget
 // ---------------------------------------------------------------------------
-export type BudgetAction = 'ALLOW' | 'WARN' | 'DOWNGRADE' | 'THROTTLE' | 'BLOCK';
+export type BudgetAction = 'ALLOW' | 'WARN' | 'THROTTLE' | 'BLOCK';
+
+/** What a cap can be set on. */
+export type BudgetScope = 'project' | 'agent';
+
+/** The four thresholds, lowest first. Names only: a project budget never stops a call. */
+export type BudgetAlertLevel = 'MONITOR' | 'WARN' | 'THROTTLE' | 'BLOCK';
 
 export interface BudgetDecision {
   action: BudgetAction;
@@ -195,27 +201,6 @@ export interface BudgetDecision {
   cap_cents: number;
   remaining_cents: number;
   anomaly: boolean;
-  downgrade_to?: PricingTier;
-}
-
-export type InheritanceStrategy = 'EQUAL' | 'WEIGHTED' | 'POOL';
-
-export interface BudgetConfig {
-  scope_type: 'project' | 'agent' | 'department' | 'organization';
-  scope_id: string;
-  cap_cents: number;
-  period_type: 'daily' | 'weekly' | 'monthly' | 'session';
-  threshold_monitor_pct: number;
-  threshold_warn_pct: number;
-  threshold_throttle_pct: number;
-  threshold_pause_pct: number;
-  inheritance_strategy: InheritanceStrategy;
-  agent_weights?: Record<string, number>;
-  alert_channels: string[];
-  slack_webhook_url?: string;
-  email_recipients?: string[];
-  webhook_url?: string;
-  webhook_secret?: string;
 }
 
 export type BudgetState = 'HEALTHY' | 'MONITOR' | 'WARN' | 'THROTTLE' | 'PAUSED' | 'ANOMALY';
@@ -253,29 +238,6 @@ export interface MediaIntent {
 }
 
 // ---------------------------------------------------------------------------
-// Token Optimizer
-// ---------------------------------------------------------------------------
-export type CacheLayer =
-  | 'prompt'
-  | 'file_content'
-  | 'semantic_result'
-  | 'tool_response'
-  | 'context_compression';
-
-export interface CacheHit {
-  layer: CacheLayer;
-  key: string;
-  savings_cents: number; // Integer cents saved
-  tokens_saved: number;
-}
-
-export interface CacheMiss {
-  layer: CacheLayer;
-  key: string;
-  reason: 'expired' | 'not_found' | 'invalidated' | 'below_threshold';
-}
-
-// ---------------------------------------------------------------------------
 // Chargeback
 // ---------------------------------------------------------------------------
 export interface ChargebackLineItem {
@@ -297,21 +259,9 @@ export interface ChargebackReport {
   summary: {
     total_cost_cents: number;
     total_events: number;
-    total_savings_cents: number;
   };
   generated_at: string;
   generation_ms: number;
-}
-
-export interface ROICalculation {
-  feature_id: string;
-  project_id: string;
-  ai_cost_cents: number;
-  ai_sessions_count: number;
-  estimated_story_points: number;
-  estimated_manual_hours: number;
-  estimated_manual_cents: number;
-  roi_ratio: number; // manual_cost / ai_cost
 }
 
 // ---------------------------------------------------------------------------
@@ -341,26 +291,7 @@ export interface LiveMetrics {
     pct_used: number;
   }>;
   recent_events: CostEvent[];
-  cache_hit_rate: number;
   timestamp: string;
-}
-
-// ---------------------------------------------------------------------------
-// Alert
-// ---------------------------------------------------------------------------
-export type AlertSeverity = 'info' | 'warning' | 'critical';
-export type AlertChannel = 'slack' | 'email' | 'webhook';
-
-export interface Alert {
-  alert_id: string;
-  severity: AlertSeverity;
-  title: string;
-  message: string;
-  source: string; // agent_id or project_id
-  channels: AlertChannel[];
-  created_at: string;
-  delivery_attempts: number;
-  delivered: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -373,7 +304,6 @@ export const ECONOMICS_EVENT_TYPES = {
   BUDGET_ENFORCEMENT: 'economics.budget_enforcement',
   ANOMALY_DETECTED: 'economics.anomaly_detected',
   MODEL_ROUTED: 'economics.model_routed',
-  CACHE_SAVINGS: 'economics.cache_savings',
   CHARGEBACK_GENERATED: 'economics.chargeback_generated',
 } as const;
 
@@ -405,11 +335,16 @@ export interface WSCostEvent {
 export interface WSBudgetUpdate {
   type: 'budget_update';
   data: {
-    project_id: string;
+    scope_type: BudgetScope;
+    scope_id: string;
+    project_id?: string; // scope_type project
+    agent_id?: string; // scope_type agent
     spent_cents: number;
     cap_cents: number;
     pct_used: number;
-    threshold_action: string | null;
+    /** Set once per threshold and month, in the alert itself; null in a plain figure update. */
+    threshold_pct: number | null;
+    threshold_action: BudgetAlertLevel | null;
   };
 }
 
@@ -423,21 +358,11 @@ export interface WSRoutingDecision {
   data: RoutingDecision & { agent_id: string };
 }
 
-export interface WSCacheSavings {
-  type: 'cache_savings';
-  data: {
-    layer: CacheLayer;
-    savings_cents: number;
-    cumulative_savings_cents: number;
-  };
-}
-
 export type WSMessage =
   | WSCostEvent
   | WSBudgetUpdate
   | WSAnomalyAlert
-  | WSRoutingDecision
-  | WSCacheSavings;
+  | WSRoutingDecision;
 
 export interface WSSubscribe {
   type: 'subscribe';

@@ -10,13 +10,10 @@ import { basename, join } from 'node:path';
 
 const EXPECTED = [
   'budget-controller.ts',
-  'cache-invalidation.ts',
   'chargeback-engine.ts',
   'cost-anomaly-detector.ts',
-  'graceful-degradation.ts',
   'metering-engine.ts',
   'model-router.ts',
-  'token-optimizer.ts',
 ];
 
 function sourceFiles(dir: string): string[] {
@@ -37,7 +34,7 @@ describe('AE-11 audit call sites', () => {
   const srcRoot = join(__dirname, '..', '..');
   const emitting = sourceFiles(srcRoot).filter((f) => readFileSync(f, 'utf8').includes('auditBridge.emit('));
 
-  it('finds exactly the 8 known emitting files', () => {
+  it('finds exactly the 5 known emitting files', () => {
     expect(emitting.map((f) => basename(f)).sort()).toEqual(EXPECTED);
   });
 

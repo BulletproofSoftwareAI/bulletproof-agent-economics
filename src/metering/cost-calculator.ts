@@ -140,36 +140,3 @@ export function estimateCostCents(
   const pricing = getPricing(tier);
   return computeCostCents(estimated_input_tokens, estimated_output_tokens, 0, pricing);
 }
-
-/**
- * Compute cache savings in integer cents.
- * Savings = what it would have cost at the given tier minus zero (cache hit).
- */
-export function computeCacheSavingsCents(
-  tokens_saved: number,
-  tier: PricingTier,
-  tokenType: 'input' | 'output' = 'input',
-): number {
-  if (tokens_saved < 0) {
-    throw new Error('tokens_saved must be non-negative');
-  }
-  if (!Number.isInteger(tokens_saved)) {
-    throw new Error('tokens_saved must be an integer');
-  }
-
-  const pricing = getPricing(tier);
-  const rate =
-    tokenType === 'input'
-      ? pricing.input_cents_per_million
-      : pricing.output_cents_per_million;
-
-  const savingsMicroCents = BigInt(tokens_saved) * BigInt(rate);
-  const result = Number(savingsMicroCents / BigInt(1_000_000));
-
-  if (!Number.isSafeInteger(result)) {
-    throw new Error(
-      `Cache savings overflow: ${savingsMicroCents / BigInt(1_000_000)} cents exceeds safe integer range`,
-    );
-  }
-  return result;
-}

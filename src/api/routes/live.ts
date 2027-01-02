@@ -86,7 +86,6 @@ router.get('/live', authMiddleware, async (_req, res) => {
       events_per_minute: parseInt(eventsPerMinRaw ?? '0', 10),
       projects,
       recent_events: recentResult.rows,
-      cache_hit_rate: 0, // Will be populated by token optimizer
       timestamp: new Date().toISOString(),
     });
   } catch (err) {

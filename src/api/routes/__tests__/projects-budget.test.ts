@@ -1,8 +1,8 @@
 // =============================================================================
 // GET /economics/projects/:id/budget must never return alerting credentials.
 //
-// budget_configs holds webhook_secret and slack_webhook_url (migration 003),
-// and this endpoint is readable by any authenticated caller, viewers included.
+// budget_configs can still hold a webhook_secret and a slack_webhook_url from an
+// older version (the columns of migration 003 stay), and this endpoint is readable by any authenticated caller, viewers included.
 // A `SELECT *` here handed those credentials to every viewer. The database is
 // simulated with real column projection, so the assertion is on what a caller
 // would actually receive, not just on the SQL text.
@@ -59,6 +59,7 @@ function project(sql: string): Record<string, unknown> {
 vi.mock('../../../database.js', () => ({
   query: vi.fn(async (sql: string) => {
     seenSql.push(sql);
+    if (!/SELECT[\s\S]+budget_configs/.test(sql)) return { rows: [], rowCount: 1 };
     return { rows: [project(sql)], rowCount: 1 };
   }),
 }));
@@ -71,8 +72,8 @@ vi.mock('../../../budget/budget-state.js', () => ({
 const { default: projectsRouter } = await import('../projects.js');
 const { config } = await import('../../../config.js');
 
-function viewerToken(): string {
-  return jwt.sign({ sub: 'viewer-1', role: 'viewer' }, config.jwtSecret, {
+function viewerToken(role = 'viewer'): string {
+  return jwt.sign({ sub: 'user-1', role }, config.jwtSecret, {
     algorithm: 'HS256',
     issuer: config.jwtIssuer,
     expiresIn: 60,
@@ -81,6 +82,7 @@ function viewerToken(): string {
 
 function buildApp() {
   const app = express();
+  app.use(express.json());
   app.use('/economics', projectsRouter);
   return app;
 }
@@ -117,5 +119,32 @@ describe('GET /economics/projects/:id/budget (credential exposure)', () => {
     const budgetSql = seenSql.filter((s) => /FROM\s+budget_configs/i.test(s));
     expect(budgetSql.length).toBe(1);
     expect(budgetSql[0]).not.toMatch(/SELECT\s+\*/i);
+  });
+});
+
+describe('PUT /economics/projects/:id/budget', () => {
+  const put = (body: Record<string, unknown>) => request(buildApp())
+    .put('/economics/projects/proj-1/budget')
+    .set('Authorization', `Bearer ${viewerToken('admin')}`)
+    .send(body);
+
+  beforeEach(() => {
+    seenSql.length = 0;
+  });
+
+  it.each([
+    'period_type', 'inheritance_strategy', 'agent_weights', 'threshold_monitor_pct', 'threshold_warn_pct',
+    'threshold_throttle_pct', 'threshold_pause_pct', 'alert_channels', 'slack_webhook_url', 'email_recipients',
+    'webhook_url', 'webhook_secret',
+  ])('refuses %s, which has no effect, and stores nothing', async (field) => {
+    const res = await put({ cap_cents: 500, [field]: 'x' });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain(field);
+    expect(seenSql).toEqual([]);
+  });
+
+  it('stores a cap', async () => {
+    expect((await put({ cap_cents: 500 })).status).toBe(200);
+    expect(seenSql.some((sql) => /INSERT INTO budget_configs/.test(sql))).toBe(true);
   });
 });

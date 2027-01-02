@@ -4,11 +4,147 @@ All notable changes to this project are documented here. Versions follow
 [semver](https://semver.org); `package.json` is the single version source and
 `GET /health` reports it.
 
-## Unreleased
+## 2.0.0 — 2027-01-02
+
+An agent can have a monthly limit that is checked before a call, and a budget threshold sends one
+alert. Settings, routes and exports that had no effect are removed: read "Before you upgrade" first.
+
+### Before you upgrade
+- **`PUT /economics/projects/:id/budget` accepts `cap_cents` only.** `period_type`,
+  `inheritance_strategy`, `agent_weights`, `threshold_*_pct`, `alert_channels` and the channel
+  addresses now get 400. They were stored and never applied; take them out of your requests. Stored
+  values stay in the database and are not read.
+- **Back up, then run the migrations before you start the new version.** Migration 014 adds two tables
+  and a column, and drops the view `daily_cost_summary`. Its figures can be computed from `cost_events`.
+  No other data is removed. With Docker Compose, in the folder of `compose.yaml`:
+
+  ```bash
+  # 1. Check: what depends on daily_cost_summary? Every view or function listed stops the migration.
+  docker compose exec -T postgres psql -U economics -d agent_economics -c "SELECT DISTINCT pg_describe_object(d.classid, d.objid, d.objsubid) AS depends_on_it FROM pg_depend d WHERE d.deptype = 'n' AND (d.refobjid = to_regclass('daily_cost_summary') OR d.refobjid IN (SELECT unnest(ARRAY[oid, typarray]) FROM pg_type WHERE typrelid = to_regclass('daily_cost_summary'))) AND d.objid NOT IN (SELECT oid FROM pg_rewrite WHERE ev_class = to_regclass('daily_cost_summary'));"
+  # 2. Keep the present compose file, stop the API, back up.
+  cp compose.yaml compose.before-upgrade.yaml
+  docker compose stop economics-api
+  docker compose exec -T postgres pg_dump -U economics -Fc agent_economics > before-upgrade.dump
+  # 3. Get the new release, then migrate and start.
+  git pull
+  grep image: compose.yaml   # the three bulletproof-agent-economics lines must name the new version
+  docker compose pull
+  docker compose run --rm migrations
+  docker compose up -d --wait
+  ```
+
+  **Stop before `docker compose pull` if the `image:` lines still name 1.2.1.** `compose.yaml` names the
+  new images only once they are published and pinned; until then these steps start 1.2.1 again.
+  If you run the dashboard, write `docker compose --profile dashboard` for `docker compose` in the
+  `pull` and `up` commands, also on the way back. Without it the dashboard stays at its old version.
+  On a tag checkout, run `git switch main` before `git pull`.
+
+  Save the definition of each view or function that is listed and drop it before step 3. If you miss
+  one, nothing is lost: the migration stops, undoes its changes, and passes once that object is dropped.
+  Without Docker, and for the details: `docs/ADMINISTRATOR.md`, "Upgrade, and back to 1.2.1".
+- **The way back to 1.2.1** needs no restore: `docker compose stop economics-api`, then
+  `docker compose -f compose.before-upgrade.yaml up -d --wait`. 1.2.1 ignores what migration 014 added.
+  **Limits per agent stop applying**: 1.2.1 has no reservation route, so it answers 404 and refuses
+  nothing. The new alerts stop too. `compose.before-upgrade.yaml` starts the version it names; copied at tag
+  v1.2.1, that is 1.2.0. Until you upgrade again, use `-f compose.before-upgrade.yaml` in every command.
+- **If you import this package as a library**, read "Removed from the library" below.
+  `checkBudget()` with more than the project id, and `BudgetController.onEvent()`, now fail with a
+  `TypeError`. `checkBudget()` also needs Postgres with migration 014 once a threshold is reached.
+- **If you read `threshold_action` from `budget_update` messages:** it is now set once per threshold and
+  month, not in every message, and `DOWNGRADE` is now `WARN`. The audit events for thresholds also come
+  once. `project_id` is missing in messages about an agent's limit.
+- **Projects already over a threshold** get their alerts for this month with the next cost event.
+- **A limit for an agent that is already in `budget_configs`** (`scope_type` `agent`), which no route
+  could write, applies from now on to callers that ask.
+- Delete these variables from your settings; they are no longer read: `QDRANT_URL`, `OLLAMA_URL`,
+  `CACHE_TTL_*`, `CACHE_SEMANTIC_SIMILARITY_THRESHOLD`, `ROI_*` and `ALERT_*`.
+
+### Added
+- **Limits per agent.** `PUT`, `GET` and `DELETE /economics/agents/:id/budget` manage a monthly limit.
+  `POST /economics/agents/:id/reservations` reserves the estimated cost before a call and refuses when
+  the limit does not cover it or cannot be checked. A cost event with the `reservation_id` puts the
+  actual cost in its place. Only calls that are asked for are covered; see `docs/ADMINISTRATOR.md`,
+  "Limits per agent".
+- **Alerts, once per threshold and month**, for project budgets and agent limits: on the WebSocket, in
+  the audit events, and as `budget.threshold` at the Event Router. `GET .../budget` lists the last 20.
+
+### Removed
+- Routes: `POST /economics/routing/override`, `GET /economics/roi/:feature_id` and
+  `GET /economics/cache/stats`. Overrides changed no recommendation, and the other two had no figures.
+- The WebSocket message `cache_savings`, the audit event `economics.cache_savings`, `total_savings_cents`
+  in chargeback reports, `cache_hit_rate` in `GET /economics/live` (both always 0), the withdrawn budget
+  fields in `GET /economics/projects/:id/budget`, and the view `daily_cost_summary`.
+- The dependencies `nodemailer` and `uuid`.
+
+### Removed from the library
+For code that imports the package (`src/index.ts`). Each line says what it did and what to use instead.
+
+Changed methods of classes that stay:
+- **`BudgetController.checkBudget(projectId, agentId, sessionId, currentTier, budgetConfig)`** takes
+  `projectId` only. `budgetConfig` set the thresholds for one call; `agentId` and `sessionId` chose the
+  session cap when the project had none; `currentTier` gave the cheaper tier in `downgrade_to`. Any of
+  them now gives a `TypeError`, so that no check passes without them. Instead: `BUDGET_THRESHOLD_*_PCT`
+  for the whole service, or compare `threshold_pct` in the result (the percentage spent) with your own
+  threshold; `setAgentLimit` and `reserveAgentCost` for an agent; choose the cheaper tier yourself on `WARN`.
+- **`BudgetController.checkBudget(projectId)` now also uses Postgres.** In 1.2.1 it read Redis only. Now
+  each call for a project at or over a threshold (the lowest is 60% by default) writes to `budget_alerts`,
+  which migration 014 creates. If Postgres cannot be reached or the table is missing, the call fails with
+  the database error and returns no decision. Set `DATABASE_URL`, run the migrations, and handle the
+  error: do not take it for `ALLOW`.
+- **`BudgetController.recordSpend(projectId, agentId, sessionId, costCents)`** added an amount to the
+  project's spend of the month in Redis and returned the new figures. Instead:
+  `MeteringEngine.recordCostEvent`, which stores the event and adds its cost; then `checkBudget(projectId)`
+  for the figures. Do not add the amount a second time.
+- **`BudgetController.onEvent(handler)`** called the handler with the result of every check. It now gives
+  a `TypeError`. Instead: `onBudgetUpdate(handler)`, whose handler gets other fields: `scope_type`
+  and `scope_id` instead of `project_id`, `threshold_action` instead of `action`, and no `remaining_cents` or `anomaly`.
+  `threshold_pct` was the percentage spent and is now the threshold reached; the percentage is in
+  `pct_used`. Change `action === 'BLOCK'` to `threshold_action === 'BLOCK'`, which comes once per month
+  and cap. There is no call for a project without a cap. Audit events for thresholds come once as well.
+- **`ModelRouter.overrideRoute({ agentId, taskDescription, overrideTier, overrideBy, rationale })`**
+  returned a decision for the tier you named and wrote it to the routing history and the audit events. It
+  changed no later recommendation. Instead: use your tier, and send it in the cost event as `routed_tier`
+  with `manual_override: true` and `override_by`. The rationale has no field there.
+- **`ChargebackEngine.computeFeatureROI(featureId, projectId, storyPoints)`** compared a feature's cost
+  with an estimate of manual work and stored the result; **`getProjectROI(projectId)`** listed the
+  results. Instead: take the cost of the feature from `cost_events` (`feature_id`) and calculate with your
+  own rate. Stored rows stay in `roi_calculations`.
+
+Exports that are gone:
+- `computeCacheSavingsCents(tokens, tier, tokenType)`: the price of tokens not sent. Instead:
+  `estimateCostCents(tokens, 0, tier)` for input, `estimateCostCents(0, tokens, tier)` for output.
+- `distributebudget(capCents, agentIds, strategy, weights)`: split a cap among agents, equally, by weight
+  or as a pool; it stored nothing. Instead: calculate the shares and set each with `setAgentLimit`.
+- `GracefulDegradation` (`handleExhaustion`, `resumeFromCheckpoint`, `getQueuedTasks`): kept the open
+  tasks of a stopped session in Redis, checkpoints for 24 hours. No replacement: keep them in your
+  orchestrator. Read back what you still need before you upgrade.
+- `TokenOptimizer` (`checkPromptCache`, `storePromptCache`, `checkFileCache`, `checkToolCache`,
+  `storeToolCache`, `checkSemanticCache`, `checkContextCompression`, `onSavings`, `getStats`,
+  `getCumulativeSavingsCents`): looked up earlier results in Redis and Qdrant and counted the savings. No
+  replacement: use the prompt cache of your model provider, and send `cache_read_tokens` in the cost event.
+- `CacheInvalidator` (`onGitCommit`): deleted the file cache of an old commit. Not needed without the cache.
+- `AlertDispatcher` (`dispatch`): sent a message to Slack, email or a webhook. Instead: `budget.threshold`
+  at the Event Router, `onBudgetUpdate`, or your own sender.
+
+Types:
+- Gone with the above: `BudgetConfig`, `InheritanceStrategy`, `CacheLayer`, `CacheHit`, `CacheMiss`,
+  `ROICalculation`, `Alert`, `AlertSeverity`, `AlertChannel`.
+- `BudgetDecision`: no `downgrade_to`, and the action `DOWNGRADE` is `WARN`.
+- `ChargebackReport`: no `total_savings_cents`. `LiveMetrics`: no `cache_hit_rate`. Both were always 0.
+- `ECONOMICS_EVENT_TYPES.CACHE_SAVINGS` and its `EconomicsEventType`, and the `cache_savings` member of
+  `WSMessage`: the service never sent it. In `budget_update`, `project_id` can be missing and
+  `threshold_action` can be `null`.
 
 ### Changed
+- The dashboard's alert feed shows budget alerts and anomalies, not every cost event.
 - `ioredis` 6.1.1 → 6.2.0, the Redis client behind the live counters.
 - The images are built on a newer `node:26-alpine` (Node 26.15.1).
+- **`compose.yaml` starts the 1.2.1 images** until the 2.0.0 images are published and pinned. In the 1.2.1 tag it still
+  starts 1.2.0, whose API has `ws` 8.23.2 with CVE-2026-162250 and CVE-2026-162251. To upgrade an existing install,
+  follow "Before you upgrade" above.
+- **Each release attaches a compose file that starts exactly that release**,
+  `bulletproof-agent-economics-docker-compose.yml`, pinned by digest and listed in the checksum file. The `compose.yaml` inside
+  a tag names the release before it. See docs/INSTALL.md. It names the API, migrations and dashboard images. Nothing to do for an existing install.
 
 ## 1.2.1 — 2026-12-31
 

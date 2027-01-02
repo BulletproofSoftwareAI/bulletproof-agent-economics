@@ -1,10 +1,12 @@
 // =============================================================================
-// src/metering/event-router-emitter.ts — best-effort cost.recorded emission
+// src/metering/event-router-emitter.ts — best-effort events to the Event Router
 // REQ-AE-003: after each cost_events INSERT, POST a cost.recorded event to the
-// Event Router. This POST MUST NEVER throw into the caller or affect the
-// authoritative Postgres write. Postgres remains the source of truth.
+// Event Router, and one budget.threshold event per alert. This POST MUST NEVER
+// throw into the caller or affect the authoritative Postgres write. Postgres
+// remains the source of truth.
 // =============================================================================
 
+import type { BudgetAlertLevel, BudgetScope } from '../types.js';
 import { config } from '../config.js';
 
 export interface CostRecordedInput {
@@ -19,8 +21,20 @@ export interface CostRecordedInput {
   output_tokens: number;
 }
 
+export interface BudgetAlertInput {
+  scope_type: BudgetScope;
+  scope_id: string;
+  /** YYYY-MM */
+  period: string;
+  threshold_pct: number;
+  threshold_action: BudgetAlertLevel;
+  spent_cents: number;
+  cap_cents: number;
+  pct_used: number;
+}
+
 /**
- * Fire-and-forget emission of cost.recorded to the Event Router POST /events.
+ * Fire-and-forget emission to the Event Router POST /events.
  *
  * NOTE on the event shape: the Event Router's IncomingEvent validator REJECTS
  * any `category` containing a dot, so category is "cost" and type "recorded" —
@@ -56,33 +70,22 @@ function reportFailure(message: string): void {
   unreportedFailures = 0;
 }
 
-export async function emitCostRecorded(input: CostRecordedInput): Promise<void> {
+/** POST one event. Never throws: a failure goes to `onFailure`. */
+async function postEvent(
+  name: string,
+  event: { category: string; type: string; correlation_id: string | null; payload: Record<string, unknown> },
+  onFailure: (message: string) => void,
+): Promise<void> {
   if (!config.eventRouterUrl) return;
   if (!config.eventRouterToken) {
     if (!warnedNoToken) {
       warnedNoToken = true;
       console.warn(
-        '[event-router-emitter] EVENT_ROUTER_TOKEN is not set; cost.recorded events are not sent to the Event Router (set EVENT_ROUTER_URL to an empty value to switch emission off)',
+        '[event-router-emitter] EVENT_ROUTER_TOKEN is not set; cost.recorded and budget.threshold events are not sent to the Event Router (set EVENT_ROUTER_URL to an empty value to switch emission off)',
       );
     }
     return;
   }
-  const body = {
-    category: 'cost',
-    type: 'recorded',
-    source: 'agent-economics',
-    correlation_id: input.correlation_id, // may be null; router generates one if null
-    payload: {
-      agent_id: input.agent_id,
-      session_id: input.session_id,
-      project_id: input.project_id,
-      cost_cents: input.cost_cents,
-      model: input.model,
-      routed_tier: input.routed_tier,
-      input_tokens: input.input_tokens,
-      output_tokens: input.output_tokens,
-    },
-  };
 
   try {
     const controller = new AbortController();
@@ -94,11 +97,11 @@ export async function emitCostRecorded(input: CostRecordedInput): Promise<void> 
           'Content-Type': 'application/json',
           Authorization: `Bearer ${config.eventRouterToken}`,
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ ...event, source: 'agent-economics' }),
         signal: controller.signal,
       });
       if (!res.ok) {
-        reportFailure(`Event Router refused cost.recorded: HTTP ${res.status}`);
+        onFailure(`Event Router refused ${name}: HTTP ${res.status}`);
       }
     } finally {
       clearTimeout(timer);
@@ -106,6 +109,44 @@ export async function emitCostRecorded(input: CostRecordedInput): Promise<void> 
   } catch (err) {
     // Never rethrow. Postgres is authoritative; a failed emission must never
     // surface into recordCostEvent or roll back the cost write.
-    reportFailure(`cost.recorded not delivered: ${(err as Error).message}`);
+    onFailure(`${name} not delivered: ${(err as Error).message}`);
   }
+}
+
+export async function emitCostRecorded(input: CostRecordedInput): Promise<void> {
+  await postEvent(
+    'cost.recorded',
+    {
+      category: 'cost',
+      type: 'recorded',
+      correlation_id: input.correlation_id, // may be null; router generates one if null
+      payload: {
+        agent_id: input.agent_id,
+        session_id: input.session_id,
+        project_id: input.project_id,
+        cost_cents: input.cost_cents,
+        model: input.model,
+        routed_tier: input.routed_tier,
+        input_tokens: input.input_tokens,
+        output_tokens: input.output_tokens,
+      },
+    },
+    reportFailure,
+  );
+}
+
+/**
+ * Send one budget alert: category "budget", type "threshold". It is tried once.
+ * A failure is always logged, outside the once-a-minute limit above, because an
+ * alert is not sent again; it stays listed in GET .../budget.
+ */
+export async function emitBudgetAlert(input: BudgetAlertInput): Promise<void> {
+  await postEvent(
+    'budget.threshold',
+    { category: 'budget', type: 'threshold', correlation_id: null, payload: { ...input } },
+    (message) =>
+      console.error(
+        `[event-router-emitter] ${message} (${input.scope_type} ${JSON.stringify(input.scope_id)}, ${input.threshold_pct}%, ${input.period})`,
+      ),
+  );
 }

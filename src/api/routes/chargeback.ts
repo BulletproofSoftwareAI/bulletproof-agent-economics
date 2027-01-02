@@ -1,6 +1,6 @@
 // =============================================================================
-// Chargeback and ROI endpoints
-// REQ-050, REQ-051
+// Chargeback endpoints
+// REQ-050
 // =============================================================================
 
 import { Router } from 'express';
@@ -67,7 +67,6 @@ router.get('/chargeback', authMiddleware, async (req, res) => {
     const summary = {
       total_cost_cents: wholeCents(result.rows.map((r) => r.total_cost_microcents)),
       total_events: lineItems.reduce((s, i) => s + i.total_events, 0),
-      total_savings_cents: 0,
     };
 
     res.json({
@@ -119,24 +118,6 @@ router.get('/chargeback/export', authMiddleware, async (req, res) => {
     } else {
       res.json(result.rows);
     }
-  } catch (err) {
-    res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Internal server error' : (err as Error).message });
-  }
-});
-
-// GET /economics/roi/:feature_id — ROI calculation for feature
-router.get('/roi/:feature_id', authMiddleware, async (req, res) => {
-  try {
-    const { feature_id } = req.params;
-    const result = await query(
-      `SELECT * FROM roi_calculations WHERE feature_id = $1`,
-      [feature_id],
-    );
-    if (result.rows.length === 0) {
-      res.status(404).json({ error: 'Feature not found' });
-      return;
-    }
-    res.json(result.rows[0]);
   } catch (err) {
     res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Internal server error' : (err as Error).message });
   }

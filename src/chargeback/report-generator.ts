@@ -87,7 +87,6 @@ export async function generateReport(
     summary: {
       total_cost_cents: wholeCents(result.rows.map((r) => r.cost_microcents)),
       total_events: lineItems.reduce((s, i) => s + i.total_events, 0),
-      total_savings_cents: 0, // Populated from cache savings
     },
     generated_at: new Date().toISOString(),
     generation_ms: generationMs,

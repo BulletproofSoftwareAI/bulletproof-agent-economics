@@ -51,7 +51,7 @@ export function authenticate(req: Request): AuthResult {
 
   // Explicit development bypass: no secret configured, local dev identity.
   // Read-only viewer, the same as on the WebSocket: an unauthenticated caller
-  // must never reach admin-only routes (budget changes, routing overrides),
+  // must never reach admin-only routes (budget changes, cost events),
   // even in development. Admin work needs a real secret and an admin token.
   if (devAuthBypassActive()) {
     return {

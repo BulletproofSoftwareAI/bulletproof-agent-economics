@@ -23,6 +23,7 @@ import {
   spendRestKey,
 } from '../budget/budget-state.js';
 import type pg from 'pg';
+import { settleReservation } from '../budget/agent-limit.js';
 
 // The agent hook's presence heartbeat (fired on every Claude Code hook, up
 // to ~1500/min) uses this sentinel model name to mark a session active
@@ -67,6 +68,8 @@ export interface MeterCallInput {
   manual_override?: boolean;
   override_by?: string;
   correlation_id?: string | null;
+  /** From POST /economics/agents/:id/reservations: settled together with this event. */
+  reservation_id?: string;
 }
 
 export class MeteringEngine {
@@ -160,7 +163,7 @@ export class MeteringEngine {
     // baseline, the audit emit and every broadcast follow only once Postgres
     // has stored the row: run in parallel, a refused INSERT (e.g. a value
     // beyond an INTEGER column) still added its cost to the budget spend.
-    await this.insertCostEvent(event);
+    await this.insertCostEvent(event, input.reservation_id);
 
     // REQ-057: anomaly check MUST run before updateRedisState writes this
     // event's own cost into the baseline sorted set — otherwise the check
@@ -243,28 +246,28 @@ export class MeteringEngine {
   }
 
   /**
-   * REQ-057: check this event against the project's budget thresholds.
+   * REQ-057: check the project's budget and the agent's limit after this event.
    * Populates the dashboard's Alert Feed (WSBudgetUpdate) via
-   * BudgetController's onEvent callback, wired by server.ts.
+   * BudgetController's onBudgetUpdate callback, wired by server.ts. One failing does
+   * not keep the other from being checked.
    */
   private async checkBudget(event: CostEvent): Promise<void> {
     if (!this.budgetController) return;
-    try {
-      await this.budgetController.checkBudget(
-        event.project_id,
-        event.agent_id,
-        event.session_id,
-        event.routed_tier,
-      );
-    } catch (err) {
-      console.error('[metering] Budget check failed (non-fatal):', (err as Error).message);
+    const results = await Promise.allSettled([
+      this.budgetController.checkBudget(event.project_id),
+      this.budgetController.checkAgentLimit(event.agent_id),
+    ]);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        console.error('[metering] Budget check failed (non-fatal):', (result.reason as Error).message);
+      }
     }
   }
 
   /**
    * Insert cost event and update ledger aggregates in one transaction.
    */
-  private async insertCostEvent(event: CostEvent): Promise<void> {
+  private async insertCostEvent(event: CostEvent, reservationId?: string): Promise<void> {
     await transaction(async (client: pg.PoolClient) => {
       await client.query(
         `INSERT INTO cost_events (
@@ -358,6 +361,13 @@ export class MeteringEngine {
           ],
         );
       }
+
+      // In this transaction, so that the limit never counts the call twice or not
+      // at all. The cost has arisen already: it is recorded without an open
+      // reservation too.
+      if (reservationId && !(await settleReservation(client, reservationId, event.agent_id))) {
+        console.warn(`[metering] no open reservation ${reservationId} for this agent; its cost is recorded`);
+      }
     });
   }
 
@@ -388,10 +398,6 @@ export class MeteringEngine {
     const spendKey = projectSpendKey(event.project_id);
     pipeline.eval(
       ADD_SPEND_SCRIPT, 2, spendKey, spendRestKey(spendKey), event.cost_microcents, PROJECT_SPEND_TTL_SECONDS,
-    );
-    pipeline.incrby(
-      `budget:agent:${event.agent_id}:session:${event.session_id}:spent_cents`,
-      event.cost_cents,
     );
 
     // Anomaly baseline sorted set. REQ-057: member must be unique per event

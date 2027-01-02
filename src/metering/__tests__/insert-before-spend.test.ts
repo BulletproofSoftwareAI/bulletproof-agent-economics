@@ -3,7 +3,7 @@
 //   - recordCostEvent ran the cost_events INSERT and the Redis budget update in
 //     parallel, so an INSERT that Postgres refused (e.g. a count or cost beyond
 //     the INTEGER columns) still added the event's cost to the project's
-//     monthly spend, the agent/session spend and the anomaly baseline.
+//     monthly spend and the anomaly baseline.
 //   - The Redis update, audit emit, cost_event broadcast and anomaly check now
 //     run only after the INSERT succeeded.
 //   - A computed cost_cents beyond the INTEGER column is refused before the
@@ -123,7 +123,7 @@ describe('a refused INSERT never counts spend', () => {
     const event = await engine.recordCostEvent(input);
     expect(event.cost_cents).toBeGreaterThan(0);
     const keys = spendKeys();
-    expect(keys.length).toBe(2);
+    expect(keys.length).toBe(1);
     for (const k of keys) expect(store.get(k)).toBe(String(event.cost_cents));
   });
 

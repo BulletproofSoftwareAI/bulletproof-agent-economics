@@ -38,8 +38,8 @@ with an error that names the problem. It never silently misprices events.
 | `codex`, `agy` | external CLI on its own subscription, priced at 0 |
 
 You do not have to use any of these. The model router picks among the
-built-in tiers, but metering (`POST /economics/events`) and manual overrides
-(`POST /economics/routing/override`) accept **any tier in the loaded table**,
+built-in tiers, but metering (`POST /economics/events`) and the limit check
+(`POST /economics/agents/:id/reservations`) accept **any tier in the loaded table**,
 so you can meter models this project has never heard of.
 
 ## Updating prices

@@ -15,11 +15,10 @@ import { config, isLoopbackHost } from '../config.js';
 import healthRouter, { setAuditStatusProvider } from './routes/health.js';
 import liveRouter from './routes/live.js';
 import projectsRouter from './routes/projects.js';
-import agentsRouter from './routes/agents.js';
+import agentsRouter, { setBudgetController } from './routes/agents.js';
 import trendsRouter from './routes/trends.js';
 import chargebackRouter from './routes/chargeback.js';
 import routingRouter from './routes/routing.js';
-import cacheRouter, { setStatsProvider } from './routes/cache.js';
 import anomaliesRouter from './routes/anomalies.js';
 import eventsRouter, {
   setMeteringEngine,
@@ -38,7 +37,6 @@ import { WebSocketManager } from './websocket.js';
 
 // Core systems
 import { AuditBusBridge } from '../audit/audit-bus-bridge.js';
-import { TokenOptimizer } from '../optimizer/token-optimizer.js';
 import { CostAnomalyDetector } from '../anomaly/cost-anomaly-detector.js';
 import { BudgetController } from '../budget/budget-controller.js';
 import { MeteringEngine } from '../metering/metering-engine.js';
@@ -137,7 +135,6 @@ export function createApp() {
   app.use('/economics', trendsRouter);
   app.use('/economics', chargebackRouter);
   app.use('/economics', routingRouter);
-  app.use('/economics', cacheRouter);
   app.use('/economics', anomaliesRouter);
   app.use('/economics', routeRouter);
 
@@ -156,22 +153,6 @@ export function wireAuditedSystems(
   // {type:'subscribe', projects, agents} filter to the message.
   broadcast: (message: WSMessage, projectId?: string, agentId?: string) => void,
 ) {
-  // Initialize token optimizer and wire up cache stats
-  const tokenOptimizer = new TokenOptimizer(auditBridge);
-  setStatsProvider(() => tokenOptimizer.getStats());
-
-  // Wire up real-time events to WebSocket
-  tokenOptimizer.onSavings((data) => {
-    broadcast({
-      type: 'cache_savings',
-      data: {
-        layer: data.layer,
-        savings_cents: data.savings_cents,
-        cumulative_savings_cents: data.cumulative,
-      },
-    });
-  });
-
   // REQ-057: wire anomaly detection + budget enforcement into the live
   // /economics/events ingest path — previously instantiated nowhere, so the
   // dashboard's Alert Feed (budget_update/anomaly_alert) was structurally
@@ -182,18 +163,19 @@ export function wireAuditedSystems(
   });
 
   const budgetController = new BudgetController(auditBridge);
-  budgetController.onEvent((decision) => {
-    broadcast({
-      type: 'budget_update',
-      data: {
-        project_id: decision.project_id,
-        spent_cents: decision.spent_cents,
-        cap_cents: decision.cap_cents,
-        pct_used: decision.threshold_pct,
-        threshold_action: decision.action !== 'ALLOW' ? decision.action : null,
+  budgetController.onBudgetUpdate((update) => {
+    const isProject = update.scope_type === 'project';
+    broadcast(
+      {
+        type: 'budget_update',
+        data: { ...update, ...(isProject ? { project_id: update.scope_id } : { agent_id: update.scope_id }) },
       },
-    }, decision.project_id);
+      isProject ? update.scope_id : undefined,
+      isProject ? undefined : update.scope_id,
+    );
   });
+
+  setBudgetController(budgetController);
 
   const meteringEngine = new MeteringEngine(auditBridge, anomalyDetector, budgetController);
   meteringEngine.onCostRecorded((event) => {
@@ -208,7 +190,7 @@ export function wireAuditedSystems(
   });
   setModelRouter(modelRouter);
 
-  return { tokenOptimizer, anomalyDetector, budgetController, meteringEngine, modelRouter };
+  return { anomalyDetector, budgetController, meteringEngine, modelRouter };
 }
 
 /**
