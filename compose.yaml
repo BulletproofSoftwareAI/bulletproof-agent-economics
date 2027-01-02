@@ -48,7 +48,7 @@ services:
 
   migrations:
     # The published release image, pinned by digest (built from this repo's release tag).
-    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-migrations:1.2.1@sha256:f4bac097c4e96846d0ff7cb395353bf418a522218c8828ad924ff1b514eb06ba
+    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-migrations:2.0.0@sha256:1ea9dd2e4ab9a6ac2861c13439277d5f3ef6d880d2ad3873d5a910e1d7a99a87
     env_file: .env
     environment: *economics-env
     depends_on:
@@ -59,7 +59,7 @@ services:
   # The service is named economics-api because the dashboard's nginx proxies to that host name.
   economics-api:
     # The published release image, pinned by digest (built from this repo's release tag).
-    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-api:1.2.1@sha256:ae2e6e4baca74d1f5d28bdf2bca4b45485f43624466504046d154120c88e1237
+    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-api:2.0.0@sha256:e3a742694e5f972d11bc416890923b1534766eb5944acc2f96553f727e33963b
     env_file: .env
     environment: *economics-env
     depends_on:
@@ -79,7 +79,7 @@ services:
   dashboard:
     profiles: ["dashboard"]
     # The published release image, pinned by digest (built from this repo's release tag).
-    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-dashboard:1.2.1@sha256:bfadd9ecee634be0b8e065f316c82324e3f8a5c3800dc0b4288bdd0e37317c7e
+    image: ghcr.io/bulletproofsoftwareai/bulletproof-agent-economics-dashboard:2.0.0@sha256:5557219e3b43ab587dd1dc7ba3e09dcab4f53346c25d1b7429ea942ec10502ab
     environment:
       # A viewer token minted with ECONOMICS_JWT_SECRET (README, "Dashboard").
       ECONOMICS_DASHBOARD_TOKEN: ${ECONOMICS_DASHBOARD_TOKEN:-}
